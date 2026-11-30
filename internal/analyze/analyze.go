@@ -1,0 +1,169 @@
+// Package analyze compares each step of a run with its baseline, applies the
+// diagnosis rules and writes verdict.json, report.md and charts.
+package analyze
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+
+	"gonum.org/v1/gonum/stat"
+
+	"netbench/internal/scenario"
+)
+
+// Status of one rule on one step.
+type Status string
+
+const (
+	Fired      Status = "fired"
+	NotFired   Status = "not fired"
+	NotChecked Status = "not checked" // the metrics the rule needs were not collected
+)
+
+// Answer of the whole run.
+const (
+	AnswerNetwork    = "network"
+	AnswerNone       = "no bottleneck"
+	AnswerNotChecked = "not checked"
+)
+
+// Thresholds of all rules, relative to the baseline where possible. Tuned on the validation runs (T14).
+var Thresholds = struct {
+	RTTRatio      float64 // step RTT p99 / baseline RTT p99
+	RetransPerSec float64 // step minus baseline, segments per second per host
+	ProbeLoss     float64 // step minus baseline, fraction of lost probes
+	CPUSaturated  float64 // busiest core p99, percent
+}{RTTRatio: 2, RetransPerSec: 10, ProbeLoss: 0.05, CPUSaturated: 90}
+
+// Stat summarizes one metric key over all hosts of a step (or of the baseline).
+type Stat struct {
+	Mean float64 `json:"mean"`
+	P99  float64 `json:"p99"`
+	N    int     `json:"n"`
+}
+
+type Check struct {
+	Rule     string `json:"rule"`
+	Status   Status `json:"status"`
+	Evidence string `json:"evidence"`
+}
+
+type Step struct {
+	Name          string          `json:"name"`
+	Streams       int             `json:"streams"`
+	ThroughputBps float64         `json:"throughput_bps"` // sum over sending hosts
+	Stats         map[string]Stat `json:"stats"`
+	Checks        []Check         `json:"checks"`
+	Verdict       string          `json:"verdict"`
+}
+
+type Verdict struct {
+	Scenario string          `json:"scenario"`
+	Answer   string          `json:"answer"`
+	FromStep string          `json:"from_step,omitempty"` // first step where the bottleneck shows
+	Baseline map[string]Stat `json:"baseline"`
+	Steps    []Step          `json:"steps"`
+}
+
+const ruleNetwork = "network: latency / loss"
+
+// Analyze applies the rules to every step of r.
+func Analyze(r *scenario.Run) Verdict {
+	v := Verdict{Scenario: r.Scenario.Name, Answer: AnswerNotChecked, Baseline: summarize(r.Baseline)}
+	checked := false
+	for _, s := range r.Steps {
+		st := Step{Name: s.Name, Streams: s.Streams, Stats: summarize(s.Metrics)}
+		for _, t := range s.Tool {
+			st.ThroughputBps += t.ThroughputBps
+		}
+		c := networkRule(st.Stats, v.Baseline)
+		st.Checks = []Check{c}
+		switch c.Status {
+		case Fired:
+			st.Verdict = AnswerNetwork
+			if v.FromStep == "" {
+				v.FromStep = s.Name
+			}
+		case NotFired:
+			st.Verdict, checked = AnswerNone, true
+		default:
+			st.Verdict = AnswerNotChecked
+		}
+		v.Steps = append(v.Steps, st)
+	}
+	switch {
+	case v.FromStep != "":
+		v.Answer = AnswerNetwork
+	case checked:
+		v.Answer = AnswerNone
+	}
+	return v
+}
+
+// networkRule: RTT, retransmits or probe loss grow against the baseline while the CPU is not saturated.
+func networkRule(s, base map[string]Stat) Check {
+	c := Check{Rule: ruleNetwork, Status: NotFired}
+	rtt, hasRTT := s["rtt_ms"]
+	retr, hasRetr := s["RetransSegs"]
+	loss, hasLoss := s["probe_loss"]
+	if !hasRTT && !hasRetr && !hasLoss {
+		c.Status, c.Evidence = NotChecked, "no RTT, retransmit or probe loss samples"
+		return c
+	}
+	var ev []string
+	grew := false
+	if hasRTT {
+		if b, ok := base["rtt_ms"]; ok && b.P99 > 0 {
+			ratio := rtt.P99 / b.P99
+			grew = grew || ratio >= Thresholds.RTTRatio
+			ev = append(ev, fmt.Sprintf("RTT p99 %.2f ms vs baseline %.2f ms (×%.1f)", rtt.P99, b.P99, ratio))
+		} else {
+			ev = append(ev, fmt.Sprintf("RTT p99 %.2f ms, no baseline", rtt.P99))
+		}
+	}
+	if hasRetr {
+		b := base["RetransSegs"].Mean
+		grew = grew || retr.Mean-b >= Thresholds.RetransPerSec
+		ev = append(ev, fmt.Sprintf("retrans %.0f/s vs baseline %.0f/s", retr.Mean, b))
+	}
+	if hasLoss {
+		b := base["probe_loss"].Mean
+		grew = grew || loss.Mean-b >= Thresholds.ProbeLoss
+		ev = append(ev, fmt.Sprintf("probe loss %.0f %% vs baseline %.0f %%", 100*loss.Mean, 100*b))
+	}
+	cpu, hasCPU := s["cpu_busy_pct_max"]
+	switch {
+	case !hasCPU:
+		ev = append(ev, "CPU not checked")
+	case cpu.P99 >= Thresholds.CPUSaturated:
+		ev = append(ev, fmt.Sprintf("busiest core p99 %.0f %%: CPU saturated, not counted as network", cpu.P99))
+		grew = false
+	default:
+		ev = append(ev, fmt.Sprintf("busiest core p99 %.0f %%", cpu.P99))
+	}
+	if grew {
+		c.Status = Fired
+	}
+	c.Evidence = strings.Join(ev, "; ")
+	return c
+}
+
+// summarize pools the samples of all hosts except _infra, per metric key.
+func summarize(byHost map[string][]scenario.Sample) map[string]Stat {
+	vals := map[string][]float64{}
+	for host, ss := range byHost {
+		if host == "_infra" {
+			continue
+		}
+		for _, s := range ss {
+			vals[s.Key] = append(vals[s.Key], s.Value)
+		}
+	}
+	out := map[string]Stat{}
+	for k, xs := range vals {
+		sort.Float64s(xs)
+		out[k] = Stat{Mean: stat.Mean(xs, nil), P99: stat.Quantile(0.99, stat.Empirical, xs, nil), N: len(xs)}
+	}
+	return out
+}
