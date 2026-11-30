@@ -222,5 +222,6 @@ results/              # measurement output (gitignored)
 | Document | Contents |
 |---|---|
 | [docs/proposal.md](docs/proposal.md) | Project proposal (UA) |
+| [docs/traffic-profiles.md](docs/traffic-profiles.md) | Traffic profiles of the four workload classes, with sources |
 | [tasks/plan.md](tasks/plan.md) | Implementation plan: architecture, phases, risks |
 | [tasks/todo.md](tasks/todo.md) | Task list with acceptance criteria |
