@@ -182,6 +182,9 @@ The PoC is validated on controlled conditions with a known answer:
 ## Limitations
 
 Hosts and routers share one physical CPU in containerlab, so a "network" verdict can really be a CPU limit. The Docker host CPU is recorded and such verdicts are flagged.
+Router forwarding runs in softirq, which is not charged to the router container, so router load is read
+from the Docker host softirq CPU, not from per-container CPU (observed on the testbed: container ≤ 0.12 %,
+host softirq ≈ 25 % at ~1 Gbit).
 
 - A virtual network differs from a physical one; results are not directly transferable to real hardware.
 - No GPU or RDMA: AI training communication is modeled with CPU-based MPI patterns.

@@ -1,0 +1,5 @@
+{
+  "throughput_bps": 948000000.0,
+  "lat_mean_ms": 7.6,
+  "retransmits": 2020
+}

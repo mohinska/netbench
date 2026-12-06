@@ -41,25 +41,26 @@ Go-типи YAML-сценарію (хости, генератор, параме�
 ### T3 [Н] Runner: iperf3 + ping між парою хостів
 По SSH: `iperf3 -s`, `iperf3 -c -J`, паралельно `ping`; парсинг у результат генератора → `steps/<step>/tool/`.
 - [ ] Прогін створює `results/<run-id>/` зі `scenario.yaml` і `tool/<host>.json` (throughput, retrans, RTT)
-- [ ] Парсери iperf3 JSON і ping покриті тестами на збереженому виводі
-- [ ] Падіння генератора/SSH → зрозуміла помилка, не порожній результат
+- [x] Парсери iperf3 JSON і ping покриті тестами на збереженому виводі
+- [x] Падіння генератора/SSH → зрозуміла помилка, не порожній результат
 - Перевірка: `go test ./internal/runner`; вручну на testbed
 - Залежності: T1, T2. Обсяг: M
 
 ### T4 [Н] Агент метрик + baseline
-`netbench agent`: раз на секунду `mpstat`, `ss -ti`, `nstat`, `ip -s link` → JSONL. Runner стартує агентів,
+`netbench agent`: раз на секунду читає `/proc/stat`, `/proc/net/snmp|netstat`, `/sys/class/net/*/statistics`
+(ті самі дані, що `mpstat`, `nstat`, `ip -s link`) і ping-пробу → JSONL. `ss -ti` — у беклозі. Runner стартує агентів,
 знімає baseline, зупиняє, забирає файли; контролер пише CPU Docker-хоста в `metrics/_infra.jsonl`.
-- [ ] `baseline/` і `steps/<step>/metrics/<host>.jsonl` для кожного хоста
-- [ ] Недоступне джерело пропускається з попередженням
-- [ ] Парсер кожного джерела має тест на збереженому виводі
+- [x] `baseline/` і `steps/<step>/metrics/<host>.jsonl` для кожного хоста
+- [x] Недоступне джерело пропускається з попередженням
+- [x] Парсер кожного джерела має тест на збереженому виводі
 - Перевірка: `go test ./internal/collect`; вручну JSONL на testbed
 - Залежності: T1, T2. Обсяг: M
 
 ### T5 [М] Аналіз на fixture: дельти, вердикт, звіт
 `internal/analyze`: `LoadRun` → дельти відносно baseline (`gonum/stat`), таблиця правил (поки рядок
 «RTT/retrans ростуть» і «немає проблеми»), `verdict.json`, `report.md`, `charts/*.png`.
-- [ ] 2 fixture-каталоги: «мережа» і «немає проблеми»; `netbench analyze` дає правильний вердикт на обох
-- [ ] `report.md`: відповідь, докази з усіма правилами (включно з «не перевірено»), метрики в часі
+- [x] 2 fixture-каталоги: «мережа» і «немає проблеми»; `netbench analyze` дає правильний вердикт на обох
+- [x] `report.md`: відповідь, докази з усіма правилами (включно з «не перевірено»), метрики в часі
 - Перевірка: `go test ./internal/analyze`; вручну переглянути звіт
 - Залежності: T1. Обсяг: M
 
