@@ -20,9 +20,9 @@ Go-типи YAML-сценарію (хости, генератор, параме�
 `cmd/netbench` (`run`, `agent`, `analyze`, stdlib `flag`); `Makefile` (`build` з `GOOS=linux`, `test`);
 `testbed/topology.clab.yml`: 2 spine + 2 leaf (FRR, BGP, ECMP), 6 хостів з iperf3, sysstat, iproute2, ping, SSH;
 `testbed/profiles/`: скрипти `tc netem` (delay, loss, jitter) і `tc tbf|htb` (bandwidth).
-- [ ] `bin/netbench --help` (у Linux) показує 3 підкоманди
-- [ ] `containerlab deploy` піднімає топологію; ping і SSH між усіма парами
-- [ ] `testbed/README.md`: Linux (Н) і macOS через Linux VM (М), як застосувати профіль `tc`
+- [x] `bin/netbench --help` (у Linux) показує 3 підкоманди
+- [x] `containerlab deploy` піднімає топологію; ping і SSH між усіма парами
+- [x] `testbed/README.md`: Linux (Н) і macOS через Linux VM (М), як застосувати профіль `tc`
 - Перевірка: вручну обома — ping h1→h4, `ssh h2 hostname` з h1
 - Залежності: T1. Обсяг: M
 
