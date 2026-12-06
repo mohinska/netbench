@@ -15,6 +15,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"netbench/internal/analyze"
 	"netbench/internal/collect"
 	"netbench/internal/runner"
 	"netbench/internal/scenario"
@@ -42,8 +43,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case "agent":
 		return agentCmd(args[1:], stderr)
 	case "analyze":
-		fmt.Fprintf(stderr, "netbench %s: not implemented yet\n", args[0])
-		return 1
+		return analyzeCmd(args[1:], stdout, stderr)
 	}
 	fmt.Fprintf(stderr, "netbench: unknown command %q\n\n%s", args[0], usage)
 	return 2
@@ -145,5 +145,32 @@ func agentCmd(args []string, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "netbench:", err)
 		return 1
 	}
+	return 0
+}
+
+// analyzeCmd runs stages 6-7 on a saved run directory and writes the report next to the data.
+func analyzeCmd(args []string, stdout, stderr io.Writer) int {
+	if len(args) != 1 {
+		fmt.Fprintln(stderr, "usage: netbench analyze <results/run-id>")
+		return 2
+	}
+	r, err := scenario.LoadRun(args[0])
+	if err != nil {
+		fmt.Fprintf(stderr, "netbench analyze: %v\n", err)
+		return 1
+	}
+	v := analyze.Analyze(r)
+	if err := analyze.Write(args[0], r, v); err != nil {
+		fmt.Fprintf(stderr, "netbench analyze: %v\n", err)
+		return 1
+	}
+	tw := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(tw, "step\tstreams\tGbit/s\tRTT p99\tretrans/s\tCPU max\tverdict")
+	for _, s := range v.Steps {
+		fmt.Fprintf(tw, "%s\t%d\t%.2f\t%.2f ms\t%.0f\t%.0f %%\t%s\n", s.Name, s.Streams, s.ThroughputBps/1e9,
+			s.Stats["rtt_ms"].P99, s.Stats["RetransSegs"].Mean, s.Stats["cpu_busy_pct_max"].P99, s.Verdict)
+	}
+	tw.Flush()
+	fmt.Fprintf(stdout, "\nRESULT  %s\nreport: %s\n", analyze.Summary(v), filepath.Join(args[0], "report.md"))
 	return 0
 }
