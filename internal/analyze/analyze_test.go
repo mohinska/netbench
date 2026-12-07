@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -47,6 +48,33 @@ func TestNetworkEvidenceHasNumbers(t *testing.T) {
 	for _, want := range []string{"RTT", "retrans", "baseline"} {
 		if !strings.Contains(c.Evidence, want) {
 			t.Errorf("evidence %q lacks %q", c.Evidence, want)
+		}
+	}
+}
+
+// Real runs of scenarios/demo-loss.yaml on the testbed (T6): the clean profile and the lossy profile (1 %).
+func TestDemoRuns(t *testing.T) {
+	clean := Analyze(load(t, "demo-clean"))
+	if clean.Answer != AnswerNone {
+		t.Errorf("demo-clean: answer %q, want %q", clean.Answer, AnswerNone)
+	}
+	lossy := Analyze(load(t, "demo-loss"))
+	if lossy.Answer != AnswerNetwork {
+		t.Fatalf("demo-loss: answer %q, want %q", lossy.Answer, AnswerNetwork)
+	}
+	if got := lossy.Steps[0].Checks[0].Requirements; !slices.Contains(got, ReqLoss) {
+		t.Errorf("demo-loss: requirements %v lack %q", got, ReqLoss)
+	}
+}
+
+// A fired rule names the requirement(s) of docs/traffic-profiles.md; a quiet one names none.
+func TestFiredRuleNamesRequirements(t *testing.T) {
+	if got := Analyze(load(t, "network")).Steps[1].Checks[0].Requirements; len(got) == 0 {
+		t.Error("fired rule has no requirements")
+	}
+	for _, s := range Analyze(load(t, "clean")).Steps {
+		if got := s.Checks[0].Requirements; len(got) != 0 {
+			t.Errorf("%s: quiet rule names %v", s.Name, got)
 		}
 	}
 }
@@ -99,7 +127,7 @@ func TestWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"## Answer", "## Evidence", "## Metrics over time", "fired", "not fired", "charts/rtt_ms.png"} {
+	for _, want := range []string{"## Answer", "## Evidence", "## Metrics over time", "fired", "not fired", "charts/rtt_ms.png", "docs/traffic-profiles.md"} {
 		if !strings.Contains(string(report), want) {
 			t.Errorf("report.md lacks %q", want)
 		}
