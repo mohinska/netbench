@@ -1,13 +1,71 @@
-# Traffic profiles of data center workloads
+# Traffic profiles and network requirements of data center workloads
 
-This document describes the network traffic profile of four data center workload classes. It is the main
-result of the project: the test scenario matrix and the experiments are built from it.
+This document describes four data center workload classes: what their traffic looks like (the *profile*)
+and what they need from the network (the *requirements*, in SLA form). The requirements are the main result
+of the project: the test scenario matrix and the experiments are built from them. The PoC utility only
+demonstrates how some of them can be checked from host metrics.
 
-Status: literature-based version. Measured profiles from our testbed are added after the experiments (T15).
+Status: **template.** The structure of the requirements part is agreed here; most cells are `TODO` and are
+filled class by class with sourced values. The profile part is literature-based. Measured profiles from our
+testbed are added after the experiments (T15).
+
+## Summary: what each class needs from the network
+
+Priority: **critical** = a violation breaks the workload's goal; **important** = it degrades the goal;
+`—` = not relevant or minor; `TODO` = not yet assessed. Details, targets and sources are in the class sections.
+
+| Requirement | AI/HPC backend | Frontend / HTTP | Distributed storage | Cloud-native |
+|---|---|---|---|---|
+| Goal | Iteration completion time | p99 request latency | Goodput, no throughput collapse | End-to-end request tail |
+| Bandwidth | TODO | TODO | TODO | TODO |
+| Base latency | TODO | TODO | TODO | TODO |
+| Tail latency and jitter | TODO | TODO | TODO | TODO |
+| Loss and reordering | **critical** | **critical** | TODO | TODO |
+| Burst / incast tolerance | TODO | TODO | **critical** | TODO |
+| Path balance (ECMP) | TODO | TODO | TODO | TODO |
+| Isolation from other traffic | TODO | TODO | TODO | TODO |
+| Behaviour on link failure | TODO | TODO | TODO | TODO |
 
 ## Method
 
-Each class is described along ten dimensions:
+### Requirements
+
+A requirement links the workload's goal to what the network must provide:
+
+**goal → mechanism (why the network affects it) → requirement.**
+
+The profile (next subsection) is the input: it explains *why* a requirement has its value. Every class is
+described with the same eight requirements:
+
+1. **Bandwidth:** sustained and peak per host.
+2. **Base latency:** unloaded, small messages.
+3. **Tail latency and jitter:** under load.
+4. **Loss and reordering.**
+5. **Burst / incast tolerance:** fan-in degree the network must absorb.
+6. **Path balance:** ECMP behaviour for a few large flows.
+7. **Isolation:** how much other traffic may hurt this one (links to the mixed-workload experiments).
+8. **Behaviour on link failure.**
+
+A requirement that does not apply to a class is marked `n/a` with a one-line reason.
+
+Each class gets a table with these columns:
+
+| Column | Content |
+|---|---|
+| Requirement | One of the eight above |
+| Target | Metric, statistic, **load condition** and threshold, e.g. "p99 RTT with competing bulk traffic at 70 % utilization ≤ k × idle". A target without a load condition is not an SLA. The condition also ties the row to the mixed-workload experiments. |
+| Priority | critical / important / `—` (see the summary) |
+| Mechanism → consequence | Why the network affects the goal, and what happens when the target is violated. This column makes a row a requirement and not just a characteristic. |
+| Source / status | Citation, and one of: *fact* (measured in the source), *vendor guidance*, *assumption* |
+
+Where possible, targets are also stated in a **scale-free form** (share of line rate, loss fraction,
+tail/median ratio, fan-in degree). Absolute values (Gbit/s, µs) are marked *at source's scale*: a 1 Gbit/s
+testbed cannot reproduce them, but it can show the scale-free form. How a requirement is checked from host
+metrics belongs to the test scenario matrix, not to this document.
+
+### Profile
+
+Each class is also described along ten dimensions:
 
 | Dimension | Question it answers | Values |
 |---|---|---|
@@ -29,7 +87,7 @@ these first.
 General background for all classes: in measured data centers most flows are small (80 % under 10 KB), most
 bytes are in the largest 10 % of flows, and traffic from a rack is ON/OFF with heavy-tailed periods [1].
 
-## Summary
+## Profile summary
 
 | Dimension | AI/HPC backend | Frontend / HTTP | Distributed storage | Cloud-native |
 |---|---|---|---|---|
@@ -51,6 +109,10 @@ Distributed model training and HPC jobs. Training repeats iterations; in each on
 gradients or parameters several times, moving large amounts of data within milliseconds [4]. Meta runs this
 traffic on a separate backend network; the frontend network carries data ingestion, checkpointing and
 logging [4].
+
+**Goal:** iteration completion time. A collective step finishes when its slowest transfer finishes [4].
+
+### Profile
 
 | Dimension | Value | Source |
 |---|---|---|
@@ -74,11 +136,28 @@ is mostly a multiple of 8 GPUs (one host) [4]; iteration time *(assumption)*.
 TCP. There is no GPU or RDMA, and links are 1 Gbit/s, so we reproduce the communication pattern
 (synchronized collectives, all-to-all, few large flows), not its scale or the lossless transport.
 
+### Network requirements
+
+| Requirement | Target | Priority | Mechanism → consequence | Source / status |
+|---|---|---|---|---|
+| Bandwidth | TODO | TODO | TODO | TODO |
+| Base latency | TODO | TODO | TODO | TODO |
+| Tail latency and jitter | TODO | TODO | TODO | TODO |
+| Loss and reordering | TODO: loss fraction under collective load | critical | The step waits for the slowest transfer; the backend is built as a lossless fabric (RoCEv2). A loss delays one transfer and, with it, the whole step *(our inference)* | [4]; lossless design is fact, threshold TODO |
+| Burst / incast tolerance | TODO | TODO | TODO | TODO |
+| Path balance (ECMP) | TODO | TODO | TODO | TODO |
+| Isolation | TODO | TODO | TODO | TODO |
+| Link failure | TODO | TODO | TODO | TODO |
+
 ## Frontend / HTTP services
 
 User requests enter from outside and hit web servers behind load balancers. To build a reply, a web server
 fetches data from cache servers, and on a miss the cache reads from the database [2]. Search-style services
 split a query across many workers and aggregate the answers (partition/aggregate) [3].
+
+**Goal:** p99 request latency. Variability of each component is magnified at the service level [8].
+
+### Profile
 
 | Dimension | Value | Source |
 |---|---|---|
@@ -99,12 +178,29 @@ cache hit rate [2]; queue buildup from background traffic on shared links [3].
 **In this project:** wrk2 at a fixed request rate against an HTTP server, measuring p50/p95/p99. This
 covers the North-South request/response part; the fan-out to caches behind the web tier is not reproduced.
 
+### Network requirements
+
+| Requirement | Target | Priority | Mechanism → consequence | Source / status |
+|---|---|---|---|---|
+| Bandwidth | TODO | TODO | TODO | TODO |
+| Base latency | TODO | TODO | TODO | TODO |
+| Tail latency and jitter | TODO | TODO | TODO | TODO |
+| Loss and reordering | TODO: loss fraction at a given load | critical | A lost packet in a short flow (2–20 KB) often means a retransmission timeout, far longer than the flow itself, and it lands in the tail | [3][8]; fact, threshold TODO |
+| Burst / incast tolerance | TODO | TODO | TODO | TODO |
+| Path balance (ECMP) | TODO | TODO | TODO | TODO |
+| Isolation | TODO | TODO | TODO | TODO |
+| Link failure | TODO | TODO | TODO | TODO |
+
 ## Distributed storage
 
 Storage clusters such as Ceph keep several copies of data. A client writes to a primary node, which forwards
 the write to the replicas [7]. Ceph separates a public network (clients) from a cluster network (replication,
 heartbeats, recovery, backfill) [7]. Reads striped over several servers return data to one client at the same
 moment [6].
+
+**Goal:** goodput of transfers, without throughput collapse under incast [6].
+
+### Profile
 
 | Dimension | Value | Source |
 |---|---|---|
@@ -127,10 +223,27 @@ recovery and rebalancing events *(assumption)*.
 bandwidth-hungry flows and their competition with other traffic. It does not reproduce replication logic,
 striped reads, or disk behavior.
 
+### Network requirements
+
+| Requirement | Target | Priority | Mechanism → consequence | Source / status |
+|---|---|---|---|---|
+| Bandwidth | TODO | TODO | TODO | TODO |
+| Base latency | TODO | TODO | TODO | TODO |
+| Tail latency and jitter | TODO | TODO | TODO | TODO |
+| Loss and reordering | TODO | TODO | TODO | TODO |
+| Burst / incast tolerance | TODO: fan-in degree vs switch buffer | critical | Striped reads return from many servers to one client at the same moment; the burst overflows the switch buffer, losses cause timeouts of hundreds of ms, and throughput collapses | [6]; fact, threshold TODO |
+| Path balance (ECMP) | TODO | TODO | TODO | TODO |
+| Isolation | TODO | TODO | TODO | TODO |
+| Link failure | TODO | TODO | TODO | TODO |
+
 ## Cloud-native services
 
 Applications built from many small services that call each other over RPC or HTTP [9]. A user request
 becomes a call graph across services [10].
+
+**Goal:** end-to-end request tail latency. Fan-out magnifies component tail latency [8][9].
+
+### Profile
 
 | Dimension | Value | Source |
 |---|---|---|
@@ -149,6 +262,19 @@ becomes a call graph across services [10].
 framework and message size *(assumption)*; request rate.
 
 **In this project:** studied in theory only. wrk2 approximates the ingress HTTP part.
+
+### Network requirements
+
+| Requirement | Target | Priority | Mechanism → consequence | Source / status |
+|---|---|---|---|---|
+| Bandwidth | TODO | TODO | TODO | TODO |
+| Base latency | TODO | TODO | TODO | TODO |
+| Tail latency and jitter | TODO | TODO | TODO | TODO |
+| Loss and reordering | TODO | TODO | TODO | TODO |
+| Burst / incast tolerance | TODO | TODO | TODO | TODO |
+| Path balance (ECMP) | TODO | TODO | TODO | TODO |
+| Isolation | TODO | TODO | TODO | TODO |
+| Link failure | TODO | TODO | TODO | TODO |
 
 ## Sources
 
