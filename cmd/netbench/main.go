@@ -25,7 +25,8 @@ const usage = `usage: netbench <command>
 commands:
   run <scenario.yaml>     run a scenario (controller)
   agent                   collect host metrics (started by run)
-  analyze <results/dir>   analyze saved results
+  analyze [--baseline <results/dir>] <results/dir>
+                          analyze saved results (--baseline: take the no-load baseline from another run)
 `
 
 func run(args []string, stdout, stderr io.Writer) int {
@@ -88,7 +89,7 @@ func runCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "netbench:", err)
 		return 1
 	}
-	if err := analyzeDir(dir, stdout); err != nil {
+	if err := analyzeDir(dir, "", stdout); err != nil {
 		fmt.Fprintln(stderr, "netbench:", err)
 		return 1
 	}
@@ -131,11 +132,17 @@ func agentCmd(args []string, stderr io.Writer) int {
 
 // analyzeCmd runs stages 6-7 on a saved run directory and writes the report next to the data.
 func analyzeCmd(args []string, stdout, stderr io.Writer) int {
-	if len(args) != 1 {
-		fmt.Fprintln(stderr, "usage: netbench analyze <results/run-id>")
+	fs := flag.NewFlagSet("analyze", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	base := fs.String("baseline", "", "run whose no-load baseline replaces this run's (a constant fault, e.g. netem delay, is already in the run's own baseline)")
+	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	if err := analyzeDir(args[0], stdout); err != nil {
+	if fs.NArg() != 1 {
+		fmt.Fprintln(stderr, "usage: netbench analyze [--baseline <results/run-id>] <results/run-id>")
+		return 2
+	}
+	if err := analyzeDir(fs.Arg(0), *base, stdout); err != nil {
 		fmt.Fprintf(stderr, "netbench analyze: %v\n", err)
 		return 1
 	}
@@ -144,12 +151,21 @@ func analyzeCmd(args []string, stdout, stderr io.Writer) int {
 
 // analyzeDir loads a run, writes verdict.json, report.md and charts, and prints the table and the answer.
 // `run` and `analyze` share it, so a fresh run and a saved one give the same output.
-func analyzeDir(dir string, stdout io.Writer) error {
+// A non-empty baseline is another run whose no-load baseline replaces the run's own.
+func analyzeDir(dir, baseline string, stdout io.Writer) error {
 	r, err := scenario.LoadRun(dir)
 	if err != nil {
 		return err
 	}
+	if baseline != "" {
+		b, err := scenario.LoadRun(baseline)
+		if err != nil {
+			return fmt.Errorf("baseline run: %w", err)
+		}
+		r.Baseline = b.Baseline
+	}
 	v := analyze.Analyze(r)
+	v.BaselineFrom = baseline
 	if err := analyze.Write(dir, r, v); err != nil {
 		return err
 	}
