@@ -53,6 +53,7 @@ type StepResult struct {
 	Streams int
 	Nodes   int                   // 0 = all flows
 	RPS     int                   // 0 = not a wrk2 step
+	Bench   string                // OSU benchmark, empty = not an osu step
 	Tool    map[string]ToolResult // by host
 	Metrics map[string][]Sample   // by host
 }
@@ -73,6 +74,9 @@ func StepName(i int, s Step) string {
 	}
 	if s.RPS > 0 {
 		n += fmt.Sprintf("-rps-%d", s.RPS)
+	}
+	if s.Bench != "" {
+		n += "-" + s.Bench
 	}
 	return n
 }
@@ -126,7 +130,7 @@ func LoadRun(dir string) (*Run, error) {
 		if err != nil {
 			return nil, fmt.Errorf("step %s: %w", name, err)
 		}
-		r.Steps = append(r.Steps, StepResult{Name: name, Streams: st.Streams, Nodes: st.Nodes, RPS: st.RPS, Tool: tool, Metrics: metrics})
+		r.Steps = append(r.Steps, StepResult{Name: name, Streams: st.Streams, Nodes: st.Nodes, RPS: st.RPS, Bench: st.Bench, Tool: tool, Metrics: metrics})
 	}
 	return r, nil
 }

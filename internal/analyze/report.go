@@ -86,6 +86,7 @@ func report(r *scenario.Run, v Verdict) string {
 	}
 
 	b.WriteString(httpTable(v))
+	b.WriteString(mpiTable(v))
 	b.WriteString("\n## Throughput by step\n\n")
 	fmt.Fprintf(&b, "![%s](charts/%s.png)\n", stepsChart, stepsChart)
 	b.WriteString("\n## Metrics over time\n\nAll hosts, baseline and every step on one time axis.\n\n")
@@ -108,6 +109,28 @@ func httpTable(v Verdict) string {
 			b.WriteString("\n## Request latency by step\n\nwrk2, slowest client. p99/p50 is the scale-free tail measure.\n\n| Step | Requests/s | p50, ms | p95, ms | p99, ms | p99/p50 |\n|---|---:|---:|---:|---:|---:|\n")
 		}
 		fmt.Fprintf(&b, "| %s | %.0f | %.2f | %.2f | %.2f | %.1f |\n", s.Name, s.HTTP.RPS, s.HTTP.P50Ms, s.HTTP.P95Ms, s.HTTP.P99Ms, s.HTTP.Ratio)
+	}
+	return b.String()
+}
+
+// mpiTable lists the OSU result of every step that ran an OSU benchmark; empty when none did.
+func mpiTable(v Verdict) string {
+	var b strings.Builder
+	for _, s := range v.Steps {
+		if s.Bench == "" {
+			continue
+		}
+		if b.Len() == 0 {
+			b.WriteString("\n## MPI benchmarks by step\n\nOSU Micro-Benchmarks over MPICH/TCP, two ranks. OSU prints an average only, so there is no tail here.\n\n| Step | Benchmark | Latency, µs | Bandwidth, MB/s |\n|---|---|---:|---:|\n")
+		}
+		lat, bw := "-", "-"
+		if s.LatMeanMs > 0 {
+			lat = fmt.Sprintf("%.2f", s.LatMeanMs*1000)
+		}
+		if s.Bench == "osu_bw" {
+			bw = fmt.Sprintf("%.1f", s.ThroughputBps/8e6)
+		}
+		fmt.Fprintf(&b, "| %s | %s | %s | %s |\n", s.Name, s.Bench, lat, bw)
 	}
 	return b.String()
 }

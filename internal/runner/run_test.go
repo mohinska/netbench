@@ -57,6 +57,7 @@ type fake struct {
 	metrics     []byte // what a stopped agent hands back
 	failAgentOn string // ssh target whose agent start fails
 	wrk2        []byte // what wrk2 prints
+	osu         []byte // what mpirun prints
 }
 
 func (f *fake) exec(_ context.Context, target, cmd string) ([]byte, error) {
@@ -71,6 +72,8 @@ func (f *fake) exec(_ context.Context, target, cmd string) ([]byte, error) {
 		return []byte("4242\n"), nil
 	case strings.Contains(cmd, "kill -TERM 4242"):
 		return f.metrics, nil
+	case strings.HasPrefix(cmd, "mpirun "):
+		return f.osu, nil
 	case strings.HasPrefix(cmd, "wrk2 "):
 		return f.wrk2, nil
 	case strings.Contains(cmd, "nginx -c"):
@@ -386,6 +389,77 @@ baseline_duration: 5s
 		}
 	}
 	if _, err := os.Stat(scenario.ToolPath(dir, "02-streams-10-rps-2000", "h1")); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestParseOSU(t *testing.T) {
+	for _, c := range []struct {
+		file, bench string
+		lat, bps    float64 // expected latency in ms (0 = none) and throughput in bit/s (0 = none)
+	}{
+		{"osu_latency.txt", "osu_latency", 0.00632, 0},
+		{"osu_alltoall.txt", "osu_alltoall", 0.52103, 0},
+		{"osu_bw.txt", "osu_bw", 0, 124.09 * 8e6},
+	} {
+		data, err := os.ReadFile("testdata/" + c.file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := ParseOSU(data, c.bench)
+		if err != nil {
+			t.Fatalf("%s: %v", c.file, err)
+		}
+		if c.lat > 0 && (r.LatMeanMs == nil || *r.LatMeanMs != c.lat) {
+			t.Errorf("%s: latency %v, want %v ms", c.file, r.LatMeanMs, c.lat)
+		}
+		if r.ThroughputBps != c.bps {
+			t.Errorf("%s: throughput %v, want %v", c.file, r.ThroughputBps, c.bps)
+		}
+	}
+	if _, err := ParseOSU([]byte("# OSU MPI Latency Test\n"), "osu_latency"); err == nil {
+		t.Error("output with no result row parsed without an error")
+	}
+	if _, err := ParseOSU(nil, "osu_nope"); err == nil {
+		t.Error("unknown benchmark accepted")
+	}
+}
+
+func TestOSUFlowRunsMPIOnTheDataNetwork(t *testing.T) {
+	sc, err := scenario.Parse([]byte(`
+name: sync
+generator: osu
+hosts:
+  h1: {ssh: ssh-h1, ip: 10.0.1.2}
+  h4: {ssh: ssh-h4, ip: 10.0.4.2}
+flows:
+  - {from: h1, to: h4}
+steps:
+  - {streams: 1, bench: osu_latency}
+  - {streams: 1, bench: osu_bw, size: 65536}
+duration: 10s
+warmup: 3s
+baseline_duration: 5s
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := newFake(t)
+	f.osu, _ = os.ReadFile("testdata/osu_latency.txt")
+	dir := t.TempDir()
+	if err := RunSteps(context.Background(), f.exec, sc, dir); err != nil {
+		t.Fatal(err)
+	}
+	// both steps ran over the data IPs, pinned to the fabric interface
+	for _, want := range []string{
+		"ssh-h1: mpirun -launcher ssh -genv UCX_NET_DEVICES=eth1 -genv UCX_TLS=tcp,self,sm -n 2 -ppn 1 -hosts 10.0.1.2,10.0.4.2 /opt/osu/libexec/osu-micro-benchmarks/mpi/pt2pt/osu_latency -m 8:8 -i 1000 -x 100",
+		"ssh-h1: mpirun -launcher ssh -genv UCX_NET_DEVICES=eth1 -genv UCX_TLS=tcp,self,sm -n 2 -ppn 1 -hosts 10.0.1.2,10.0.4.2 /opt/osu/libexec/osu-micro-benchmarks/mpi/pt2pt/osu_bw -m 65536:65536 -i 20 -x 2",
+	} {
+		if f.count(want) != 1 {
+			t.Errorf("%q not run once: %q", want, f.calls)
+		}
+	}
+	if _, err := os.Stat(scenario.ToolPath(dir, "01-streams-1-osu_latency", "h1")); err != nil {
 		t.Error(err)
 	}
 }

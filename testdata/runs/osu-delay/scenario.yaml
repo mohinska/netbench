@@ -1,0 +1,22 @@
+# AI/HPC-like synchronous communication: two MPI ranks (h1, h4) over MPICH/TCP, three OSU benchmarks.
+# Run it on `clean`, then under `delay.sh 5` and compare (netbench analyze --baseline <clean run>).
+# No GPU and no RDMA: this reproduces the pattern (small synchronized messages, all-to-all), not the scale or lossless transport.
+name: osu-sync
+generator: osu
+
+hosts:
+  h1: {ssh: clab-netbench-h1, ip: 10.0.1.2}
+  h4: {ssh: clab-netbench-h4, ip: 10.0.4.2}
+
+flows:
+  - {from: h1, to: h4}
+
+steps:
+  - {streams: 1, bench: osu_latency}   # 8 B
+  - {streams: 1, bench: osu_alltoall}  # 64 KiB
+  - {streams: 1, bench: osu_bw}        # 1 MiB
+
+capacity: 1G
+duration: 20s
+warmup: 3s
+baseline_duration: 8s
