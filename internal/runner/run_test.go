@@ -267,3 +267,17 @@ func TestRunWritesBaselineAndStepMetrics(t *testing.T) {
 		t.Errorf("run incomplete: baseline %v, step2 metrics %v", r.Baseline, r.Steps[1].Metrics)
 	}
 }
+
+func TestRateCapsEachStream(t *testing.T) {
+	sc, err := scenario.Parse([]byte(strings.Replace(twoFlows, "duration:", "rate: 300M\nduration:", 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := newFake(t)
+	if err := RunSteps(context.Background(), f.exec, sc, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	if f.count("-J -b 300M") == 0 {
+		t.Errorf("no client got -b 300M: %q", f.calls)
+	}
+}

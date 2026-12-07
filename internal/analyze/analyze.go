@@ -4,6 +4,7 @@ package analyze
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -28,7 +29,7 @@ const (
 	AnswerNotChecked = "not checked"
 )
 
-// Thresholds of all rules, relative to the baseline where possible. Tuned on the validation runs (T14).
+// Thresholds of all rules, relative to the baseline where possible. Starting values, not tuned: T14 only documents the spread.
 var Thresholds = struct {
 	RTTRatio      float64 // step RTT p99 / baseline RTT p99
 	RetransPerSec float64 // step minus baseline, segments per second per host
@@ -47,6 +48,8 @@ type Check struct {
 	Rule     string `json:"rule"`
 	Status   Status `json:"status"`
 	Evidence string `json:"evidence"`
+	// Requirements are the entries of docs/traffic-profiles.md whose violation this symptom shows (when fired).
+	Requirements []string `json:"requirements,omitempty"`
 }
 
 type Step struct {
@@ -67,6 +70,22 @@ type Verdict struct {
 }
 
 const ruleNetwork = "network: latency / loss"
+
+// Names of the requirements in docs/traffic-profiles.md that the symptoms of ruleNetwork point at.
+const (
+	ReqLoss = "Loss and reordering"
+	ReqTail = "Tail latency and jitter"
+)
+
+func dedup(in []string) []string {
+	var out []string
+	for _, x := range in {
+		if !slices.Contains(out, x) {
+			out = append(out, x)
+		}
+	}
+	return out
+}
 
 // Analyze applies the rules to every step of r.
 func Analyze(r *scenario.Run) Verdict {
@@ -113,10 +132,13 @@ func networkRule(s, base map[string]Stat) Check {
 	}
 	var ev []string
 	grew := false
+	var reqs []string // requirements the grown symptoms point at
 	if hasRTT {
 		if b, ok := base["rtt_ms"]; ok && b.P99 > 0 {
 			ratio := rtt.P99 / b.P99
-			grew = grew || ratio >= Thresholds.RTTRatio
+			if ratio >= Thresholds.RTTRatio {
+				grew, reqs = true, append(reqs, ReqTail)
+			}
 			ev = append(ev, fmt.Sprintf("RTT p99 %.2f ms vs baseline %.2f ms (×%.1f)", rtt.P99, b.P99, ratio))
 		} else {
 			ev = append(ev, fmt.Sprintf("RTT p99 %.2f ms, no baseline", rtt.P99))
@@ -124,12 +146,16 @@ func networkRule(s, base map[string]Stat) Check {
 	}
 	if hasRetr {
 		b := base["RetransSegs"].Mean
-		grew = grew || retr.Mean-b >= Thresholds.RetransPerSec
+		if retr.Mean-b >= Thresholds.RetransPerSec {
+			grew, reqs = true, append(reqs, ReqLoss)
+		}
 		ev = append(ev, fmt.Sprintf("retrans %.0f/s vs baseline %.0f/s", retr.Mean, b))
 	}
 	if hasLoss {
 		b := base["probe_loss"].Mean
-		grew = grew || loss.Mean-b >= Thresholds.ProbeLoss
+		if loss.Mean-b >= Thresholds.ProbeLoss {
+			grew, reqs = true, append(reqs, ReqLoss)
+		}
 		ev = append(ev, fmt.Sprintf("probe loss %.0f %% vs baseline %.0f %%", 100*loss.Mean, 100*b))
 	}
 	cpu, hasCPU := s["cpu_busy_pct_max"]
@@ -143,7 +169,7 @@ func networkRule(s, base map[string]Stat) Check {
 		ev = append(ev, fmt.Sprintf("busiest core p99 %.0f %%", cpu.P99))
 	}
 	if grew {
-		c.Status = Fired
+		c.Status, c.Requirements = Fired, dedup(reqs)
 	}
 	c.Evidence = strings.Join(ev, "; ")
 	return c
