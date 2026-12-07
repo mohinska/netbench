@@ -72,7 +72,9 @@ type Verdict struct {
 	Answer   string          `json:"answer"`
 	FromStep string          `json:"from_step,omitempty"` // first step where the bottleneck shows
 	Baseline map[string]Stat `json:"baseline"`
-	Steps    []Step          `json:"steps"`
+	// BaselineFrom is the run the baseline was taken from, empty when it is the run's own.
+	BaselineFrom string `json:"baseline_from,omitempty"`
+	Steps        []Step `json:"steps"`
 }
 
 const (

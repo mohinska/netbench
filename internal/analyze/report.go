@@ -75,6 +75,9 @@ func report(r *scenario.Run, v Verdict) string {
 	}
 
 	b.WriteString("## Evidence\n\nEvery rule on every step, compared with the baseline. *Not checked* means the data was missing.\n\n")
+	if v.BaselineFrom != "" {
+		fmt.Fprintf(&b, "Baseline taken from another run: `%s`.\n\n", v.BaselineFrom)
+	}
 	b.WriteString("| Step | Streams | Throughput, Gbit/s | Rule | Status | Numbers |\n|---|---:|---:|---|---|---|\n")
 	for _, s := range v.Steps {
 		for _, c := range s.Checks {

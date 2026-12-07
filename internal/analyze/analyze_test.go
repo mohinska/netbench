@@ -222,3 +222,15 @@ func TestSaturatedRunsAreBandwidth(t *testing.T) {
 		}
 	}
 }
+
+// A constant delay (netem) is already in the run's own baseline, so only a baseline from a clean run shows it.
+func TestConstantDelayNeedsACleanBaseline(t *testing.T) {
+	r := load(t, "demo-delay")
+	if got := Analyze(r).Answer; got != AnswerNone {
+		t.Errorf("own baseline: answer %q, want %q", got, AnswerNone)
+	}
+	r.Baseline = load(t, "demo-clean").Baseline
+	if got := Analyze(r).Answer; got != AnswerNetwork {
+		t.Errorf("clean baseline: answer %q, want %q", got, AnswerNetwork)
+	}
+}
