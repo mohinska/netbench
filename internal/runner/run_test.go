@@ -281,3 +281,21 @@ func TestRateCapsEachStream(t *testing.T) {
 		t.Errorf("no client got -b 300M: %q", f.calls)
 	}
 }
+
+func TestNodesRunsOnlyTheFirstFlows(t *testing.T) {
+	retryDelay = time.Millisecond
+	sc, err := scenario.Parse([]byte(strings.Replace(twoFlows, "- {streams: 2}", "- {streams: 2, nodes: 1}", 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := newFake(t)
+	if err := RunSteps(context.Background(), f.exec, sc, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.count("ssh-h1: iperf3 -c"); got != 2 { // both steps: step 1 nodes=1, step 2 all flows
+		t.Errorf("h1 client ran %d times, want 2: %q", got, f.calls)
+	}
+	if got := f.count("ssh-h2: iperf3 -c"); got != 1 { // only in step 2
+		t.Errorf("h2 client ran %d times, want 1: %q", got, f.calls)
+	}
+}

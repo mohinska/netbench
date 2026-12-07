@@ -51,6 +51,7 @@ func TestParseInvalid(t *testing.T) {
 		{"zero duration", "duration: 10s", "duration: 0s", "duration"},
 		{"warmup too long", "warmup: 3s", "warmup: 10s", "warmup"},
 		{"shell in rate", "baseline_duration: 5s", "baseline_duration: 5s\nrate: 1M;reboot", "rate"},
+		{"too many nodes", "- {streams: 1}", "- {streams: 1, nodes: 2}", "steps[0].nodes"},
 		{"no baseline", "baseline_duration: 5s", "baseline_duration: 0s", "baseline_duration"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -68,5 +69,27 @@ func TestParseInvalid(t *testing.T) {
 func TestParseEmpty(t *testing.T) {
 	if _, err := Parse(nil); err == nil {
 		t.Error("empty input must fail")
+	}
+}
+
+func TestStepName(t *testing.T) {
+	for _, c := range []struct {
+		s    Step
+		want string
+	}{
+		{Step{Streams: 4}, "01-streams-4"},
+		{Step{Streams: 1, Nodes: 3}, "01-streams-1-nodes-3"},
+	} {
+		if got := StepName(0, c.s); got != c.want {
+			t.Errorf("StepName(%+v) = %q, want %q", c.s, got, c.want)
+		}
+	}
+}
+
+func TestLoadScenarios(t *testing.T) {
+	for _, f := range []string{"iperf3-streams", "iperf3-incast", "demo-loss"} {
+		if _, err := Load("../../scenarios/" + f + ".yaml"); err != nil {
+			t.Errorf("%s: %v", f, err)
+		}
 	}
 }
