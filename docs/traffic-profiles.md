@@ -5,9 +5,10 @@ and what they need from the network (the *requirements*, in SLA form). The requi
 of the project: the test scenario matrix and the experiments are built from them. The PoC utility only
 demonstrates how some of them can be checked from host metrics.
 
-Status: **template.** The structure of the requirements part is agreed here; most cells are `TODO` and are
-filled class by class with sourced values. The profile part is literature-based. Measured profiles from our
-testbed are added after the experiments (T15).
+Status: the structure of the requirements part is agreed. **AI/HPC backend and distributed storage are filled**
+from the sources (first-hand reading, 2026-12); frontend / HTTP and cloud-native are still `TODO`. A number
+without a stated threshold in the source is left as `TODO`, not guessed. The profile part is literature-based.
+Measured profiles from our testbed are added after the experiments (T15).
 
 ## Summary: what each class needs from the network
 
@@ -17,14 +18,14 @@ Priority: **critical** = a violation breaks the workload's goal; **important** =
 | Requirement | AI/HPC backend | Frontend / HTTP | Distributed storage | Cloud-native |
 |---|---|---|---|---|
 | Goal | Iteration completion time | p99 request latency | Goodput, no throughput collapse | End-to-end request tail |
-| Bandwidth | TODO | TODO | TODO | TODO |
-| Base latency | TODO | TODO | TODO | TODO |
-| Tail latency and jitter | TODO | TODO | TODO | TODO |
-| Loss and reordering | **critical** | **critical** | TODO | TODO |
-| Burst / incast tolerance | TODO | TODO | **critical** | TODO |
-| Path balance (ECMP) | TODO | TODO | TODO | TODO |
-| Isolation from other traffic | TODO | TODO | TODO | TODO |
-| Behaviour on link failure | TODO | TODO | TODO | TODO |
+| Bandwidth | **critical** | TODO | important | TODO |
+| Base latency | important | TODO | TODO | TODO |
+| Tail latency and jitter | **critical** | TODO | important | TODO |
+| Loss and reordering | **critical** | **critical** | **critical** (synchronized reads) | TODO |
+| Burst / incast tolerance | **critical** | TODO | **critical** | TODO |
+| Path balance (ECMP) | **critical** | TODO | important | TODO |
+| Isolation from other traffic | important | TODO | important | TODO |
+| Behaviour on link failure | **critical** | TODO | important | TODO |
 
 ## Method
 
@@ -140,14 +141,14 @@ TCP. There is no GPU or RDMA, and links are 1 Gbit/s, so we reproduce the commun
 
 | Requirement | Target | Priority | Mechanism → consequence | Source / status |
 |---|---|---|---|---|
-| Bandwidth | TODO | TODO | TODO | TODO |
-| Base latency | TODO | TODO | TODO | TODO |
-| Tail latency and jitter | TODO | TODO | TODO | TODO |
-| Loss and reordering | TODO: loss fraction under collective load | critical | The step waits for the slowest transfer; the backend is built as a lossless fabric (RoCEv2). A loss delays one transfer and, with it, the whole step *(our inference)* | [4]; lossless design is fact, threshold TODO |
-| Burst / incast tolerance | TODO | TODO | TODO | TODO |
-| Path balance (ECMP) | TODO | TODO | TODO | TODO |
-| Isolation | TODO | TODO | TODO | TODO |
-| Link failure | TODO | TODO | TODO | TODO |
+| Bandwidth | One 400 Gbit/s NIC per GPU on a non-blocking backend (*at source's scale*). Scale-free: bursts reach ≈100 % of NIC rate for seconds to tens of seconds; leaf-to-spine capacity ≥ 1:1, kept at 1:1.125 to leave room for up to two link failures | critical | Every flow can hit NIC line rate during a gradient burst, so a shortfall shows up as persistent congestion. Meta's 1:1 stage had lower and inconsistent AllReduce bandwidth, attributed to static-routing collisions; adding capacity (1:2) fixed it at 2× network cost | [4] §2.4, §3.2, §6.2; [5] §2.2, §3. Fact |
+| Base latency | Low, stable unloaded RTT against a baseline. Meta measured ≈22 µs unloaded (*at source's scale*), while NCCL defaults assume < 10 µs. No absolute threshold is stated: TODO | important | NCCL's tuning assumes a low-latency fabric; a higher RTT needed larger messages and more data in flight. Cutting switch latency gave up to 15 % for small latency-sensitive collectives. A firmware change that raised port-to-port latency regressed jobs while no congestion metric moved | [4] §6.1, §6.4.1. Fact; threshold TODO |
+| Tail latency and jitter | No long-tail flow: a collective's slowest flow ≈ the median flow. Meta cut the P90 wait for rendezvous messages (CTS/ACK) from 43 µs to 4 µs with a high-priority queue (*at source's scale*). Scale-free threshold: TODO | critical | A collective completes only when its slowest flow does; any long-tail flow holds up every parallel group. Meta designs for "predictable tail latency" | [4] §5, §6.1; [5] §2.2. Fact; threshold TODO |
+| Loss and reordering | Lossless fabric: RoCEv2 with DSCP-based PFC and one lossless queue; drops only from unhealthy elements or misconfiguration. Reordering below 1 packet/s with a 256–512 µs flowlet interval (≈ half the RTT). Numeric loss-rate threshold is not stated: TODO | critical | Loss recovery is go-back-N; a dropped ACK/NACK causes a Local ACK Timeout on the order of milliseconds. Alibaba: provide enough bandwidth for bursts "to avoid packet loss" | [4] §4.5, §5.1, §6.3; [5] §2.2. Fact; threshold TODO |
+| Burst / incast tolerance | Absorb AlltoAll microbursts and incast. Meta ran a 16:1 incast on 400G with PFC only plus receiver-driven admission in the collective library; spine switches have deep buffers; alarm at 80 % leaf buffer occupancy (*at source's scale*) | critical | AlltoAll is N-to-N with possible incast, tree AllReduce has 2-to-1 incast. Measured leaf buffer occupancy (128 GPUs): AlltoAll 65.6 MB vs AllReduce 13 MB. DCQCN tuning gained ≤ 3 % but made PFC 2–3× worse, so Meta dropped it | [4] Table 1, Table 2, §5.2, §6.3.2. Fact |
+| Path balance (ECMP) | Few large flows spread evenly. Scale-free: Max-Mean Ratio (flows on the busiest link / mean per link) close to 1. Meta: average MMR > 1.2 for 1,000 flows on 16 links in simulation, worse in production; link utilization 40–90 % with E-ECMP vs ≈80 % with traffic engineering | critical | Low 5-tuple entropy makes elephant flows collide, causing persistent congestion. E-ECMP with QP scaling gave up to 40 % better AllReduce. Alibaba: three hash stages on the same 5-tuple cause hash polarization; a 2-tier dual-plane design avoids it | [4] §2.4, §4.1–§4.4; [5] §2.2, §3. Fact |
+| Isolation | Training traffic on its own backend fabric; ingestion, checkpointing and logging on a separate frontend network with enough ingress bandwidth; CTS/ACK in a higher-priority queue. Scale-free: collective bandwidth/latency loss (%) under added competing traffic: TODO, measured in the mixed-workload experiments | important | The two networks have "very different and often conflicting requirements"; physical separation gave an ideal environment for latency-sensitive RoCE. Alibaba separates them so frontend traffic does not affect training | [4] §3.2, §3.4; [5] §3. Fact (design); threshold TODO |
+| Link failure | No single point of failure at the access layer (dual-ToR: each NIC port on a different ToR); headroom for up to two link failures. Alibaba production: 0.057 % of NIC–ToR links fail per month, 0.051 % of ToRs crash, 5K–60K link flaps per day | critical | A failure delays or crashes the current iteration and rolls the job back to its last checkpoint (taken every 2–4 h); a fault costs 20× more than in general cloud computing. A job saw 1–2 crashes per month. Meta: traffic engineering underperformed ECMP once several links failed, which happened more than expected | [5] §1, §2.3; [4] §4.4, §6.2. Fact |
 
 ## Frontend / HTTP services
 
@@ -211,7 +212,7 @@ moment [6].
 | Time | Bursty: client bursts plus long background periods during recovery or rebalancing | *assumption* |
 | Transfer size | Long: throughput-sensitive background flows of 1–100 MB | [3] |
 | Synchronization | Synchronized reads from many servers to one client | [6] |
-| Bandwidth | High: with replication, traffic between storage nodes "easily dwarfs" client traffic | [7] |
+| Bandwidth | High: replication "imposes additional load on Ceph networks", and the network carries client, replication and recovery traffic | [7] |
 | Latency | Throughput-oriented for bulk transfers | [3] |
 | Loss | Tolerant in steady bulk transfer; under incast, losses cause retransmission timeouts of hundreds of ms and throughput collapse | [6] |
 
@@ -227,14 +228,14 @@ striped reads, or disk behavior.
 
 | Requirement | Target | Priority | Mechanism → consequence | Source / status |
 |---|---|---|---|---|
-| Bandwidth | TODO | TODO | TODO | TODO |
-| Base latency | TODO | TODO | TODO | TODO |
-| Tail latency and jitter | TODO | TODO | TODO | TODO |
-| Loss and reordering | TODO | TODO | TODO | TODO |
-| Burst / incast tolerance | TODO: fan-in degree vs switch buffer | critical | Striped reads return from many servers to one client at the same moment; the burst overflows the switch buffer, losses cause timeouts of hundreds of ms, and throughput collapses | [6]; fact, threshold TODO |
-| Path balance (ECMP) | TODO | TODO | TODO | TODO |
-| Isolation | TODO | TODO | TODO | TODO |
-| Link failure | TODO | TODO | TODO | TODO |
+| Bandwidth | At least 10 Gbit/s between hosts and clients; 25 Gbit/s for substantial workloads; 40 Gbit/s or more on rack uplinks (*vendor guidance, at source's scale*). 1 Gbit/s only for small clusters in normal operation | important | The network carries client traffic plus replication and recovery traffic. Re-replicating 1 TiB takes 3 h at 1 Gbit/s and 20 min at 10 Gbit/s; a faster network shortens the window in which a second failure can lose data | [7] (Ceph hardware and network sizing pages; Red Hat Ceph Storage 1.3 hardware guide). Vendor guidance |
+| Base latency | TODO: not stated for bulk transfer; small-I/O latency is not covered by the sources | TODO | Storage networks are described as high-bandwidth (1–10 Gbit/s) with RTTs of tens to hundreds of µs, but no latency target is given | [6] §2. Threshold TODO |
+| Tail latency and jitter | Time to read a striped block ≈ the slowest server's time; no retransmission timeout inside a block read. Threshold TODO | important | A striped read is limited by the request completion time of the slowest storage node. A timeout adds hundreds of ms, orders of magnitude over a typical fetch time | [6] §1, §4.2. Fact; threshold TODO |
+| Loss and reordering | Zero timeout-causing loss during synchronized reads; steady bulk transfer tolerates loss. Scale-free: retransmitted bytes were only ≈2 % of transmissions, yet goodput fell by up to an order of magnitude | critical (synchronized reads) | The cost of a loss is the idle link while one flow waits for its timeout (RTO_min 200 ms), not the resent bytes. NewReno/SACK improve goodput over Reno but do not prevent the collapse | [6] §4.2, §5.1, Table 2. Fact |
+| Burst / incast tolerance | Fan-in the client-side switch port can absorb: with 1 Gbit/s links, ≈100 µs RTT and 256 KB per server, goodput collapsed by about an order of magnitude beyond ≈7 servers on a small-buffer switch. Scale-free: the number of servers before collapse grows with per-port buffer (doubling the buffer doubled it in simulation) | critical | Many servers answer one client at once; their burst overflows the port buffer, TCP loses packets and times out. A large-buffer switch (≥ 1 MB per port) showed no collapse up to 87 servers, but even a 1 MB buffer gave only ≈65 % of line rate at 64 servers. Cutting RTO_min to 200 µs gave about 10× goodput in simulation; Ethernet flow control worked only in the simplest single-switch case | [6] §4.1–§4.3, §5.2, §6, Table 2. Fact (2008 hardware; at source's scale) |
+| Path balance (ECMP) | Bonded links spread traffic: active/active across two switches; check that the hash policy distributes traffic (LACP layer 2+3 or 3+4) | important | The wrong hash choice "can result in imbalanced network link utilization". Bonding across separate switches also removes a single switch as a failure domain | [7] (Ceph network config reference, network sizing). Vendor guidance |
+| Isolation | Optional dedicated cluster network for replication, recovery and heartbeats; worth it when client traffic is high or links are slow (1–10 Gbit/s) | important | OSDs send replication and recovery over the cluster network, so it "may improve performance"; the docs also say it often has no significant effect on overall performance and adds complexity | [7] (Ceph network config reference). Vendor guidance |
+| Link failure | Both public and cluster networks must work; links bonded to redundant switches | important | Heartbeats run over both networks: if the cluster network fails while the public one works, OSDs report each other down and can flap, which disrupts client I/O. A slow network lengthens recovery | [7] (Ceph network config reference, hardware recommendations). Vendor guidance |
 
 ## Cloud-native services
 
@@ -286,12 +287,16 @@ framework and message size *(assumption)*; request rate.
    [PDF](https://people.csail.mit.edu/alizadeh/papers/dctcp-sigcomm10.pdf)
 4. A. Gangidi et al. *RDMA over Ethernet for Distributed AI Training at Meta Scale.* SIGCOMM 2024.
    [PDF](https://engineering.fb.com/wp-content/uploads/2024/08/sigcomm24-final246.pdf)
-5. *Alibaba HPN: A Data Center Network for Large Language Model Training.* SIGCOMM 2024 (Alibaba Cloud).
-   [PDF](https://dcmpx.remotevs.com/io/github/ennanzhai/SL/pub/sigcomm24-hpn.pdf)
+5. K. Qian et al. *Alibaba HPN: A Data Center Network for Large Language Model Training.* SIGCOMM 2024.
+   [doi:10.1145/3651890.3672265](https://doi.org/10.1145/3651890.3672265),
+   [PDF](https://ennanzhai.github.io/pub/sigcomm24-hpn.pdf)
 6. A. Phanishayee et al. *Measurement and Analysis of TCP Throughput Collapse in Cluster-based Storage
    Systems.* FAST 2008. [PDF](https://www.pdl.cmu.edu/ftp/Storage/FASTIncast.pdf)
 7. Ceph documentation: [Network Configuration Reference](https://docs.ceph.com/en/tentacle/_sources/rados/configuration/network-config-ref.rst.txt),
-   [Primary log-based replication](https://docs.ceph.com/en/pacific/dev/osd_internals/log_based_pg/);
+   [Primary log-based replication](https://docs.ceph.com/en/pacific/dev/osd_internals/log_based_pg/),
+   [Hardware recommendations](https://docs.ceph.com/en/latest/start/hardware-recommendations/),
+   [Network sizing](https://docs.ceph.com/en/latest/start/hardware-networks/) (the last two are the
+   development version, read 2026-12-07);
    Red Hat Ceph Storage [Networking Recommendations](https://docs.redhat.com/en/documentation/red_hat_ceph_storage/1.3/html/hardware_guide/networking_recommendations).
 8. J. Dean, L. A. Barroso. *The Tail at Scale.* Communications of the ACM 56(2), 2013.
    [PDF](https://pdos.csail.mit.edu/6.824/papers/tail-dean.pdf)
