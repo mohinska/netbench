@@ -1,15 +1,15 @@
 # Data Center Network Traffic Profiles and Testing
 
-Research of the network traffic profiles of typical data center workloads, the tools that reproduce them,
-and a PoC utility, `netbench`, that checks whether host-side metrics can tell a network bottleneck from a
-problem on the hosts themselves.
+Research into what typical data center workloads need from the network: their traffic profiles and the network
+requirements (SLA) that follow from them, the tools that reproduce them, and a demo utility, `netbench`, that
+shows how some of these requirements and network bottlenecks can be checked from host-side metrics.
 
 ## Team
 
 | | Name | GitHub | Owns |
 |:-:|---|---|---|
-| <img src="https://github.com/mohinska.png?size=80" width="48" alt="mohinska"/> | Maryna Ohinska | [@mohinska](https://github.com/mohinska) | Traffic profiles and workload taxonomy · traffic generator analysis · test scenarios · documentation · PoC analysis module · MPI testing |
-| <img src="https://github.com/partum55.png?size=80" width="48" alt="partum55"/> | Nazar Mykhailyshchuk | [@partum55](https://github.com/partum55) | Testbed · traffic generator integration · metric collection · bottleneck detection · profile research · experiments |
+| <img src="https://github.com/mohinska.png?size=80" width="48" alt="mohinska"/> | Maryna Ohinska | [@mohinska](https://github.com/mohinska) | Traffic profiles and network requirements (frontend, cloud-native) · traffic generator analysis · test scenarios · documentation · PoC analysis module · MPI testing |
+| <img src="https://github.com/partum55.png?size=80" width="48" alt="partum55"/> | Nazar Mykhailyshchuk | [@partum55](https://github.com/partum55) | Network requirements (AI/HPC, storage) · testbed · traffic generator integration · metric collection · bottleneck detection · profile research · experiments |
 | | Together | | Methodology · mixed workloads · PoC calibration · experiments · result analysis |
 
 ## Problem
@@ -18,16 +18,37 @@ Data centers run AI/HPC, frontend, cloud-native and distributed storage workload
 traffic profile: direction, intensity, communication pattern, sensitivity to latency and loss. These
 differences affect network performance and make it hard to tell why a workload degrades.
 
-The network is treated as a **black box**. So the project studies the typical profiles and checks how, from
-end-host metrics alone, to tell network limits apart from limits of the compute nodes.
+The network is treated as a **black box**. The point of the project is not to build a product but to understand
+the real need: what each workload class requires from the network. Those requirements are what lets people
+decide how to build, test and evaluate a data center network. The PoC only demonstrates how some of them can
+be checked from end-host metrics.
 
 > [!IMPORTANT]
-> **Goal.** Describe the traffic profiles of the main data center workloads, choose tools that reproduce them,
-> and check whether network bottlenecks can be detected from end-host metrics.
+> **Goal.** Define what the main data center workloads require from the network (traffic profiles and SLA-style
+> requirements), choose tools that reproduce them, and demonstrate with a PoC that some requirements and network
+> bottlenecks can be detected from end-host metrics.
+
+## Network requirements
+
+The main result. For each workload class the requirements follow one chain:
+**workload goal → mechanism (why the network affects it) → requirement.** The goal is the metric the workload
+optimizes: iteration time for AI/HPC, p99 request latency for frontend, goodput without throughput collapse for
+storage, end-to-end request tail for cloud-native.
+
+Every class is described with the same eight requirements: bandwidth, base latency, tail latency and jitter,
+loss and reordering, burst / incast tolerance, path balance (ECMP), isolation from other traffic, behaviour on
+link failure. Each one has a **target** (metric, statistic, load condition, threshold), a **priority**
+(critical / important), the **mechanism and consequence** of violating it, and a **source with status** (fact,
+vendor guidance or assumption). Where possible the target is also given in a scale-free form (share of line
+rate, loss fraction, tail/median ratio, fan-in degree), because absolute numbers such as 400 Gbit/s per GPU
+cannot be reproduced on a 1 Gbit/s testbed. Where a source states no numeric threshold, the document says so.
+
+The class × requirement matrix and the per-class tables are in [docs/traffic-profiles.md](docs/traffic-profiles.md).
 
 ## Traffic profiles
 
-The main result is a formal description of the traffic profile of each workload class:
+The profile is the input that explains why a requirement has its value. It is a formal description of the
+traffic of each workload class:
 
 | Workload | Practical part |
 |---|---|
@@ -97,6 +118,9 @@ Each pair is run alone and together, and the results are compared:
 - **AI/HPC + storage-like (iperf3):** competition for bandwidth.
 
 ## PoC utility: netbench
+
+A demo, not a product. It shows how a part of the requirements and bottleneck signs can be checked from host
+metrics; it does not try to cover every requirement above.
 
 ### Pipeline
 
@@ -172,10 +196,11 @@ The PoC is validated on controlled conditions with a known answer:
 
 ## Deliverables
 
+- [ ] **Network requirements (SLA):** what each workload class requires from the network, with sources (draft complete in [docs/traffic-profiles.md](docs/traffic-profiles.md); gaps marked `TODO`)
 - [ ] **Traffic profile taxonomy:** profile of each workload class, with sources
 - [ ] **Tool comparison matrix:** tools, what they can and cannot do
 - [ ] **Test scenario matrix:** reproducible scenarios with tools and metrics
-- [ ] **PoC utility:** runs tests, collects metrics, detects signs of network bottlenecks
+- [ ] **PoC utility (demo):** runs tests, collects metrics, detects signs of network bottlenecks
 - [ ] **Experimental reports:** single and mixed scenarios, PoC validation
 - [ ] **Recommendations:** prioritized list of tests for evaluating data center networks
 
@@ -187,6 +212,8 @@ from the Docker host softirq CPU, not from per-container CPU (observed on the te
 host softirq ≈ 25 % at ~1 Gbit).
 
 - A virtual network differs from a physical one; results are not directly transferable to real hardware.
+- Absolute requirement values (for example 400 Gbit/s per GPU) cannot be reproduced at 1 Gbit/s; only the scale-free forms are checked.
+- Some sources give no numeric threshold; those cells are `TODO` or marked as assumptions.
 - No GPU or RDMA: AI training communication is modeled with CPU-based MPI patterns.
 - Six hosts limit the scale of experiments.
 - Host CPU and network stack can be the bottleneck themselves.
@@ -225,7 +252,7 @@ results/              # measurement output (gitignored)
 | Document | Contents |
 |---|---|
 | [docs/proposal.md](docs/proposal.md) | Project proposal (UA) |
-| [docs/traffic-profiles.md](docs/traffic-profiles.md) | Traffic profiles of the four workload classes, with sources |
+| [docs/traffic-profiles.md](docs/traffic-profiles.md) | Network requirements (SLA) and traffic profiles of the four workload classes, with sources |
 | [docs/tools.md](docs/tools.md) | Tool comparison: what each tool reproduces and measures, limitations, rejected tools |
 | [tasks/plan.md](tasks/plan.md) | Implementation plan: architecture, phases, risks |
 | [tasks/todo.md](tasks/todo.md) | Task list with acceptance criteria |
