@@ -42,6 +42,12 @@ func Summary(v Verdict) string {
 	switch v.Answer {
 	case AnswerNetwork:
 		return fmt.Sprintf("network is the bottleneck from step %s", v.FromStep)
+	case AnswerBandwidth:
+		return fmt.Sprintf("the link is saturated from step %s", v.FromStep)
+	case AnswerCPU:
+		return fmt.Sprintf("host CPU is the bottleneck from step %s (hosts and routers share one CPU on the testbed)", v.FromStep)
+	case AnswerScaling:
+		return fmt.Sprintf("more load stops adding throughput from step %s, the cause is not identified", v.FromStep)
 	case AnswerNone:
 		return "no bottleneck found"
 	}
@@ -52,12 +58,18 @@ func report(r *scenario.Run, v Verdict) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# netbench report: %s\n\n", v.Scenario)
 	fmt.Fprintf(&b, "## Answer\n\n**%s.**\n\n", strings.ToUpper(Summary(v)[:1])+Summary(v)[1:])
-	if v.Answer == AnswerNetwork {
-		for _, s := range v.Steps {
-			if s.Name == v.FromStep {
-				fmt.Fprintf(&b, "Symptom: %s.\n\n", s.Checks[0].Evidence)
+	for _, s := range v.Steps {
+		if s.Name != v.FromStep {
+			continue
+		}
+		for _, c := range s.Checks {
+			if c.Rule != ruleOf[s.Verdict] {
+				continue
+			}
+			fmt.Fprintf(&b, "Symptom: %s.\n\n", c.Evidence)
+			if len(c.Requirements) > 0 {
 				fmt.Fprintf(&b, "Requirements this points at (docs/traffic-profiles.md): %s. A host sees only the symptom, not the cause inside the network.\n\n",
-					strings.Join(s.Checks[0].Requirements, ", "))
+					strings.Join(c.Requirements, ", "))
 			}
 		}
 	}

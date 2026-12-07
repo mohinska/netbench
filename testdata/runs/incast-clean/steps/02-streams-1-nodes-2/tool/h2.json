@@ -1,5 +1,5 @@
 {
-  "throughput_bps": 538595498.748109,
-  "lat_mean_ms": 18.965,
-  "retransmits": 5
+  "throughput_bps": 520279540.87718266,
+  "lat_mean_ms": 18.624,
+  "retransmits": 3
 }

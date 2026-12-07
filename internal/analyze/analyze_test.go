@@ -158,3 +158,67 @@ func TestIncastRunHasNodesAndStepChart(t *testing.T) {
 		t.Errorf("throughput chart: %v", err)
 	}
 }
+
+func TestBandwidthRule(t *testing.T) {
+	for _, c := range []struct {
+		throughput, capacity float64
+		want                 Status
+	}{
+		{0.95e9, 1e9, Fired},
+		{0.30e9, 1e9, NotFired},
+		{0.19e9, 200e6, Fired},
+		{5e9, 0, NotChecked},
+	} {
+		if got := bandwidthRule(c.throughput, c.capacity).Status; got != c.want {
+			t.Errorf("bandwidthRule(%.2g, %.2g) = %q, want %q", c.throughput, c.capacity, got, c.want)
+		}
+	}
+}
+
+func TestScalingRule(t *testing.T) {
+	for _, c := range []struct {
+		prev, cur         float64
+		prevLoad, curLoad int
+		want              Status
+	}{
+		{0.3e9, 0.6e9, 1, 2, NotFired},     // throughput doubled with the load
+		{0.94e9, 0.95e9, 1, 4, Fired},      // four times the load, +1 %
+		{0.94e9, 0.95e9, 4, 4, NotChecked}, // same load: nothing to compare
+	} {
+		if got := scalingRule(c.prev, c.cur, c.prevLoad, c.curLoad).Status; got != c.want {
+			t.Errorf("scalingRule(%.2g→%.2g, load %d→%d) = %q, want %q", c.prev, c.cur, c.prevLoad, c.curLoad, got, c.want)
+		}
+	}
+}
+
+func TestCapacityBps(t *testing.T) {
+	for in, want := range map[string]float64{"": 0, "1G": 1e9, "200M": 200e6, "64K": 64e3, "500": 500} {
+		if got := (&scenario.Scenario{Capacity: in}).CapacityBps(); got != want {
+			t.Errorf("CapacityBps(%q) = %g, want %g", in, got, want)
+		}
+	}
+}
+
+// A saturated link explains its own queueing: the verdict is bandwidth, not network.
+func TestSaturationIsNotNetwork(t *testing.T) {
+	r := load(t, "network") // RTT and retransmits grow, throughput 0.95 Gbit/s
+	r.Scenario.Capacity = "1G"
+	if got := Analyze(r).Steps[1].Verdict; got != AnswerBandwidth {
+		t.Errorf("verdict %q, want %q", got, AnswerBandwidth)
+	}
+}
+
+// Real runs on the testbed (T9): a saturated link reads as bandwidth, whether it is 1 Gbit/s or a 200 Mbit/s tbf profile.
+func TestSaturatedRunsAreBandwidth(t *testing.T) {
+	for _, name := range []string{"streams-clean", "bandwidth-limit", "incast-clean"} {
+		v := Analyze(load(t, name))
+		if v.Answer != AnswerBandwidth {
+			t.Errorf("%s: answer %q, want %q", name, v.Answer, AnswerBandwidth)
+		}
+		for _, s := range v.Steps {
+			if s.Verdict != AnswerBandwidth {
+				t.Errorf("%s step %s: verdict %q, want %q", name, s.Name, s.Verdict, AnswerBandwidth)
+			}
+		}
+	}
+}

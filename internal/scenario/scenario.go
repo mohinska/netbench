@@ -11,6 +11,8 @@ import (
 	"net"
 	"os"
 	"regexp"
+	"strconv"
+	"strings"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -30,6 +32,23 @@ type Scenario struct {
 	// Rate caps each stream (iperf3 -b), e.g. "300M". Empty = as fast as the path allows.
 	// A capped run stays below link capacity, so a bandwidth-saturation queue does not mask other symptoms.
 	Rate string `yaml:"rate"`
+	// Capacity is the bit rate of the narrowest link on the path, e.g. "1G" or "200M" under a tbf profile.
+	// The bandwidth rule compares throughput with it; empty = the rule is not checked.
+	Capacity string `yaml:"capacity"`
+}
+
+// CapacityBps is Capacity in bit/s, 0 if unset.
+func (s *Scenario) CapacityBps() float64 {
+	n, _ := strconv.ParseFloat(strings.TrimRight(s.Capacity, "KMG"), 64)
+	switch {
+	case strings.HasSuffix(s.Capacity, "K"):
+		n *= 1e3
+	case strings.HasSuffix(s.Capacity, "M"):
+		n *= 1e6
+	case strings.HasSuffix(s.Capacity, "G"):
+		n *= 1e9
+	}
+	return n
 }
 
 // Host is reached over SSH on the mgmt network; load and probes use IP on the data network.
@@ -149,6 +168,9 @@ func (s *Scenario) Validate() error {
 	}
 	if s.Rate != "" && !rateRE.MatchString(s.Rate) { // it ends up in a shell command on the host
 		bad("rate: %q must look like 300M (digits and K, M or G)", s.Rate)
+	}
+	if s.Capacity != "" && !rateRE.MatchString(s.Capacity) {
+		bad("capacity: %q must look like 1G (digits and K, M or G)", s.Capacity)
 	}
 	return errors.Join(errs...)
 }
