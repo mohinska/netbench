@@ -22,11 +22,11 @@ Frontend and cloud-native rows are marked *for review (Maryna)*.
 
 | Requirement (priority) | Visible from a host | Scale-free test | Demo covers | Why / limit | Scenario |
 |---|---|---|---|---|---|
-| Loss and reordering (critical) | TCP retransmits, ping loss | Retransmit and probe-loss growth against baseline under injected loss (`lossy.sh`) | partly | The real requirement is a lossless RoCEv2 fabric (PFC); TCP over netem shows loss sensitivity, not lossless behaviour | `iperf3-basic.yaml` + `lossy` profile |
+| Loss and reordering (critical) | TCP retransmits, ping loss | Retransmit and probe-loss growth against baseline under injected loss (`lossy.sh`) | partly | The real requirement is a lossless RoCEv2 fabric (PFC); TCP over netem shows loss sensitivity, not lossless behaviour | `demo-loss.yaml` + `lossy.sh 1` (run, T6) |
 | Tail latency and jitter (critical) | Ping RTT p99 vs baseline; OSU latency distribution | P99/P50 of collective latency (reference range 1.5×–4× in public clouds [15]) | partly | OSU over TCP, 6 hosts; RTT p99 / baseline p99 is the only ratio the analysis computes today | TODO (OSU, T11) |
 | Burst / incast (critical) | RTT growth, retransmits during `osu_alltoall` | Fan-in up to 5 senders to one receiver; goodput share of line rate | partly | No PFC and no 400G buffers; a 1 Gbit/s port with a small buffer shows TCP incast, not RoCE incast | TODO (T11 + incast step) |
 | Path balance, ECMP (critical) | — (needs per-uplink counters) | Max-Mean Ratio over the two spine uplinks, close to 1 | no | The agent reads host counters only; leaf and spine interface counters are not collected. A step over several parallel flows is the first step toward it (B2) | TODO |
-| Bandwidth (critical) | iperf3 throughput | Throughput as a share of line rate; leaf oversubscription effect (`oversub.sh`, 3:1) | yes | 1 Gbit/s instead of 400 Gbit/s; the share, not the number, is what is checked | `iperf3-basic.yaml` + `oversub` profile |
+| Bandwidth (critical) | iperf3 throughput | Throughput as a share of line rate; leaf oversubscription effect (`oversub.sh`, 3:1) | partly | Throughput is measured, but a saturated link currently reads as a latency verdict (RTT p99 grows ×15–37 from queueing) because there is no bandwidth-saturation rule (T9). 1 Gbit/s instead of 400 Gbit/s; the share, not the number, is what is checked | `iperf3-basic.yaml` + `oversub` profile |
 | Link failure (critical) | Throughput and RTT during a failed uplink | Share of throughput kept after one of two uplinks goes down | no | No profile that takes a link down yet (B2); no dual-ToR on the testbed | TODO (backlog B2) |
 | Isolation (important) | Slowdown of OSU latency with iperf3 bulk running | Victim slowdown ratio = uncongested / congested runtime ([16] reference 0.2–1.0) | yes, once T13 exists | Needs the mixed scenario; the reference ratios in [16] are from HPC fabrics, not Ethernet over TCP | TODO (T13) |
 
@@ -34,10 +34,10 @@ Frontend and cloud-native rows are marked *for review (Maryna)*.
 
 | Requirement (priority) | Visible from a host | Scale-free test | Demo covers | Why / limit | Scenario |
 |---|---|---|---|---|---|
-| Loss and reordering (critical for synchronized reads) | TCP retransmits, throughput | Goodput drop against retransmitted bytes (reference: ≈2 % retransmitted bytes, order-of-magnitude goodput drop [6]) | partly | iperf3 bulk, no striped read; shows loss cost on long flows only | `iperf3-basic.yaml` + `lossy` profile |
+| Loss and reordering (critical for synchronized reads) | TCP retransmits, throughput | Goodput drop against retransmitted bytes (reference: ≈2 % retransmitted bytes, order-of-magnitude goodput drop [6]) | partly | iperf3 bulk, no striped read; shows loss cost on long flows only | `demo-loss.yaml` + `lossy.sh 1` (run, T6) |
 | Burst / incast (critical) | Throughput of N→1 flows, retransmits | Number of servers before goodput collapses; grows with per-port buffer | partly | Needs an N→1 step with a small-buffer port; the FAST'08 setup (1 Gbit/s, ≈100 µs RTT) is close to our testbed | TODO (T7 + incast step) |
 | Tail latency (important) | Time of a fixed-size transfer | Transfer time / ideal time (bytes ÷ line rate), target ≈ 1 | partly | iperf3 reports throughput, not per-block time | TODO |
-| Bandwidth (important) | iperf3 throughput | Share of line rate with parallel flows | yes | — | `iperf3-basic.yaml` |
+| Bandwidth (important) | iperf3 throughput | Share of line rate with parallel flows | partly | Same limit: saturation is reported as a latency verdict until T9 | `iperf3-basic.yaml` |
 
 ### Frontend / HTTP — *for review (Maryna)*
 
@@ -72,9 +72,9 @@ These do not check a requirement; they check that the demo's verdicts match a co
 
 | Condition | How it is set | Expected verdict |
 |---|---|---|
-| Clean | `testbed/profiles/clean.sh` | no bottleneck |
-| Packet loss | `lossy.sh` (netem loss on uplinks; end-to-end loss ≈ 2× the value) | network: loss / retransmits |
-| Bandwidth limit | `oversub.sh` (a `tbf` profile through `lib.sh`'s `shape` for a single link) | bandwidth saturation (rule not implemented yet; today the analysis has one rule, network latency/loss) |
+| Clean | `testbed/profiles/clean.sh` with `demo-loss.yaml` (capped at `rate: 300M`; an uncapped flow saturates the link and reads as a latency verdict) | no bottleneck (run: RTT p99 0.14 ms, 0 retrans/s) |
+| Packet loss | `lossy.sh 1` with `demo-loss.yaml` (netem loss on uplinks; end-to-end loss ≈ 2× the value) | network: loss / retransmits (run: 42 retrans/s vs 0; RTT p99 ×2.2) |
+| Bandwidth limit | `oversub.sh` (a `tbf` profile through `lib.sh`'s `shape` for a single link) | bandwidth saturation (rule not implemented yet; today the one rule, network latency/loss, fires on the RTT growth instead) |
 | Network delay | netem delay (profile not written yet) | RTT growth |
 | CPU saturation | stress-ng next to iperf3 | host CPU (today the analysis only discounts the network verdict when CPU is saturated) |
 
