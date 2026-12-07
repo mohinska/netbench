@@ -1,0 +1,12 @@
+--- a/Makefile
++++ b/Makefile
+@@ -51,7 +51,8 @@
+ 
+ $(ODIR)/bytecode.o: src/wrk.lua
+ 	@echo LUAJIT $<
+-	@$(SHELL) -c 'cd $(LDIR) && ./luajit -b $(CURDIR)/$< $(CURDIR)/$@'
++	@$(SHELL) -c 'cd $(LDIR) && ./luajit -b -n wrk $(CURDIR)/$< $(CURDIR)/$(ODIR)/bytecode.c'
++	@$(CC) -c -o $@ $(ODIR)/bytecode.c
+ 
+ $(ODIR)/%.o : %.c
+ 	@echo CC $<
