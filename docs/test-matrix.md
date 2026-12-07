@@ -28,7 +28,7 @@ Frontend and cloud-native rows are marked *for review (Maryna)*.
 | Path balance, ECMP (critical) | — (needs per-uplink counters) | Max-Mean Ratio over the two spine uplinks, close to 1 | no | The agent reads host counters only; leaf and spine counters are not collected (backlog B2) | — |
 | Bandwidth (critical) | iperf3 throughput vs `capacity` | Throughput as a share of line rate | yes | 1 Gbit/s instead of 400 Gbit/s; the share, not the number, is checked. A saturated link reads as "bandwidth", also under a 200 Mbit/s `tbf` | `iperf3-streams.yaml`, `bandwidth-limit.yaml` (run) |
 | Link failure (critical) | Throughput and RTT during a failed uplink | Share of throughput kept after one of two uplinks goes down | no | No profile takes a link down yet (backlog B2); no dual-ToR on the testbed | — |
-| Isolation (important) | OSU latency with iperf3 bulk running | Isolation ratio = alone / together ([16] reference 0.2–1.0) | partly | `netbench compare` gives the ratio, but the runs show no real contention (≈ 1.0 for the AI + storage pair) and the shaper does not hold 1 Gbit/s strictly; indicative only | `mixed-ai-storage.yaml` + `mixed-ai-alone.yaml` + `mixed-storage-alone.yaml` (run) |
+| Isolation (important) | OSU latency with iperf3 bulk running | Isolation ratio = alone / together ([16] reference 0.2–1.0) | partly | `netbench compare` gives the ratio, but the queue grew (iperf3 RTT ×2.6) while neither workload lost throughput or MPI latency (ratio ≈ 1.0 for the AI + storage pair), which a 1 Gbit/s link cannot explain; the shaper does not hold 1 Gbit/s strictly, so indicative only | `mixed-ai-storage.yaml` + `mixed-ai-alone.yaml` + `mixed-storage-alone.yaml` (run) |
 
 ### Distributed storage
 
@@ -46,7 +46,7 @@ Frontend and cloud-native rows are marked *for review (Maryna)*.
 | Tail latency (critical) | wrk2 p50/p95/p99 | p99/p50 per request-rate step | yes | Clean: p99/p50 1.8–2.2 at 500–8000 req/s; no Facebook-scale fan-out | `http-tail.yaml` (run) |
 | Loss and reordering (critical) | Request p99 and TCP retransmits | p99 inflation under injected loss | yes | 1 % loss: p99 454 ms vs 2.3 ms clean (p99/p50 = 318): one lost packet costs an RTO, as [3] says | `http-tail.yaml` + `lossy.sh 1` (run) |
 | Burst / incast (critical) | p99 under fan-in | p99 vs number of parallel clients | no | One wrk2 client; connections and request rate are stepped, but there is no multi-client fan-in | — |
-| Isolation (critical) | HTTP p99 with AI/HPC traffic on the same receiver | Isolation ratio of HTTP p99 | partly | p99 2.20 → 2.39 ms (ratio 0.92) next to an all-to-all; no real contention (see AI/HPC isolation) | `mixed-ai-frontend.yaml` + `mixed-ai-alone.yaml` + `mixed-frontend-alone.yaml` (run) |
+| Isolation (critical) | HTTP p99 with AI/HPC traffic on the same receiver | Isolation ratio of HTTP p99 | partly | p99 2.20 → 2.39 ms (ratio 0.92) next to an all-to-all; the queue grew but no workload lost throughput (see AI/HPC isolation) | `mixed-ai-frontend.yaml` + `mixed-ai-alone.yaml` + `mixed-frontend-alone.yaml` (run) |
 
 ### Cloud-native — *for review (Maryna)*
 

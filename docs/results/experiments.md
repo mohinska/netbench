@@ -1,7 +1,7 @@
 # Experiments (T15)
 
 One run of each scenario of [test-matrix.md](../test-matrix.md), single and mixed, on the containerlab testbed (2 spine,
-2 leaf, 6 hosts, 1 Gbit/s links). Every run is kept as a fixture in `testdata/runs/<run>`. These are demonstration runs:
+2 leaf, 6 hosts, 1 Gbit/s links). Every run in the tables is kept as a fixture in `testdata/runs/<run>`; the three manual checks of §4 were typed by hand and are **not stored**. These are demonstration runs:
 one repetition each, no statistics. How much a clean run moves is in [validation.md](validation.md).
 
 ## 1. What the demo confirmed, in scale-free form
@@ -14,7 +14,7 @@ one repetition each, no statistics. How much a clean run moves is in [validation
 | Burst / incast (storage, AI/HPC) | Aggregate goodput and RTT vs fan-in | 0.99 → 1.00 Gbit/s, RTT p99 2.7 → 22 ms for 1 → 5 senders | **Not confirmed as a collapse.** The `tbf` queue holds ≈ 2.5 MB, so the receiver link queues instead of dropping. [6] saw the collapse on a small-buffer switch |
 | Tail latency (frontend, critical) | p99/p50 per request rate | 1.8–2.2 at 500–8000 req/s | Measurable; no SLA value exists in the sources to compare with |
 | Base latency (AI/HPC) | OSU mean latency | 6.4 µs → 10 042 µs with `delay.sh 5` | Measurable (one-way +10 ms = RTT +20 ms), needs a clean baseline to show as a verdict |
-| Isolation (all) | Isolation ratio = alone / together | 0.92–1.03 for HTTP p99, MPI latency and bulk throughput | **Inconclusive:** no real contention appeared (see §4) |
+| Isolation (all) | Isolation ratio = alone / together | 0.92–1.03 for HTTP p99, MPI latency and bulk throughput | **Inconclusive:** the shared queue grew (iperf3 RTT ×2.6) but neither workload lost throughput or MPI latency, which a 1 Gbit/s link cannot explain (see §4) |
 | Tail latency (AI/HPC, critical) | P99/P50 of a collective | not measured | OSU prints an average only |
 | Path balance, link failure | MMR, share of throughput kept | not measured | No per-link counters and no failure profile |
 
@@ -79,7 +79,7 @@ Covered by the validation runs in [validation.md](validation.md).
 
 | Pair | Metric | alone | together | Isolation ratio |
 |---|---|---:|---:|---:|
-| AI/HPC + frontend | MPI all-to-all latency, µs | 515 (471, 486 in repeats) | 299 (300 in a repeat) | 1.73 |
+| AI/HPC + frontend | MPI all-to-all latency, µs | 515 (471, 486 in repeats: `mixed-ai-alone-2`, `-3`) | 299 (300 in a repeat: `mixed-ai-frontend-2`) | 1.73 |
 | | HTTP p99, ms | 2.20 | 2.39 | 0.92 |
 | | HTTP p50, ms | 1.06 | 1.16 | 0.91 |
 | AI/HPC + storage | MPI all-to-all latency, µs | 515 | 501 | 1.03 |
@@ -88,9 +88,10 @@ Covered by the validation runs in [validation.md](validation.md).
 
 ## 4. What these runs do not show
 
-- **No real contention.** An all-to-all of 64 KiB takes ≈ 1 Gbit/s one way and iperf3 bulk takes ≈ 1 Gbit/s, both into the
-  1 Gbit/s link of h4, and both stayed at full speed. A manual check with `osu_bw` and `iperf3 -P 4` gave 0.66 + 0.88 ≈
-  1.5 Gbit/s. The OSU traffic does cross the shaper (the byte counter of `leaf2:eth3` grows), so the `tbf` profile holds the
+- **Contention that does not add up.** The shared queue grew (iperf3 mean RTT 9.2 → 24.1 ms), yet neither workload lost
+  throughput or MPI latency. An all-to-all of 64 KiB takes ≈ 1 Gbit/s one way and iperf3 bulk ≈ 1 Gbit/s, both into the
+  1 Gbit/s link of h4, and both stayed at full speed. Manual checks (typed by hand, not stored): `osu_bw` next to `iperf3 -P 4`
+  gave 0.66 + 0.88 ≈ 1.5 Gbit/s, and iperf3 -P 10 held ≈ 990 Mbit/s every second while an all-to-all ran next to it. The OSU traffic does cross the shaper (the byte counter of `leaf2:eth3` grows), so the `tbf` profile holds the
   link rate only approximately; the cause was not found. The isolation ratios above are indicative, not a finding.
 - **AI/HPC latency improved next to HTTP** (515 → 299 µs, repeated). No network explanation exists; a scheduling effect on the
   shared CPU (MPI busy-polling next to nginx and wrk2) is a guess.

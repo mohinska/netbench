@@ -16,7 +16,7 @@ Priority is from the summary matrix of `traffic-profiles.md` (critical = a viola
 | 2 | Tail latency of a collective | The slowest flow sets the step [4]; P99/P50 of 1.5×–4× seen in public clouds [15] | `osu-sync.yaml`; P99/P50 needs per-iteration data OSU does not print | Fact for the mechanism; **no numeric target exists** in the sources read |
 | 3 | Burst / incast and path balance | AlltoAll microbursts and few large flows hashing onto the same link [4][5] | `iperf3-incast.yaml` (queueing only); ECMP and failure **not testable** here | Fact (sources). The demo showed no collapse (deep buffer) |
 | 4 | Bandwidth and link failure | Near line rate during bursts; 0.057 % of NIC–ToR links fail per month [5] | `iperf3-streams.yaml`, `bandwidth-limit.yaml` for bandwidth; failure not tested | Fact (sources); bandwidth tested at 1 Gbit/s only |
-| 5 | Isolation | Training traffic belongs on its own fabric [4][5]; up to 100 % runtime variation from other jobs on a shared HPC network [12] | `mixed-ai-storage.yaml`, `netbench compare` | Fact for the design; **our runs were inconclusive** |
+| 5 | Isolation | Training traffic belongs on its own fabric [4][5]; up to 100 % runtime variation from other jobs on a shared HPC network [12] | `mixed-ai-storage.yaml`, `netbench compare` | Fact for the design; **our runs were inconclusive** (the queue grew, yet no workload lost throughput or MPI latency) |
 
 ### Frontend / HTTP (goal: p99 request latency)
 
@@ -25,7 +25,7 @@ Priority is from the summary matrix of `traffic-profiles.md` (critical = a viola
 | 1 | Loss and reordering | A 2 KB answer is two packets, so one loss is a timeout (RTO_min 300 ms against 10–100 ms deadlines) [3] | `http-tail.yaml` + `lossy.sh 1` | **Fact, reproduced**: p99/p50 1.8 → 318 under 1 % loss |
 | 2 | Tail latency | Task deadlines of 10–100 ms inside a 230–300 ms SLA [3]; with 100 servers and a p99 of 1 s, 63 % of requests exceed 1 s [8] | `http-tail.yaml` (p99/p50 per rate) | Fact (sources); measured 1.8–2.2 clean |
 | 3 | Burst / incast | 43 workers × 2 KB still caused loss when long flows held the queue [3] | not tested (one wrk2 client) | Fact (sources) |
-| 4 | Isolation | Short flows must not queue behind bulk flows [3] | `mixed-ai-frontend.yaml` | Fact for the mechanism; our runs showed no contention |
+| 4 | Isolation | Short flows must not queue behind bulk flows [3] | `mixed-ai-frontend.yaml` | Fact for the mechanism; our runs were inconclusive |
 
 ### Distributed storage (goal: goodput without collapse)
 

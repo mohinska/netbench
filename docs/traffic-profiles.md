@@ -290,7 +290,7 @@ could confirm.
 | Bandwidth | **Confirmed.** Saturation read as 99 % of capacity at 1 Gbit/s and at a 200 Mbit/s limit |
 | Base latency (AI/HPC) | Measurable: OSU latency 6.4 µs → 10 ms with +20 ms RTT; shows as a verdict only against a clean baseline |
 | Burst / incast (storage, AI/HPC) | **Not reproduced as a collapse:** the `tbf` queue (≈ 2.5 MB) absorbed 5 senders; RTT p99 2.7 → 22 ms |
-| Isolation | **Inconclusive:** no real contention appeared; the shaper holds the rate only approximately |
+| Isolation | **Inconclusive:** the shared queue grew (iperf3 RTT ×2.6) but no workload lost throughput or MPI latency, which a 1 Gbit/s link cannot explain; the shaper holds the rate only approximately |
 | Tail latency of a collective, ECMP, link failure | **Not measured:** OSU prints an average; no per-link counters or failure profile |
 
 Gaps that remain in the sources: no numeric SLA for tail latency, base latency (AI/HPC), isolation or storage block reads,
