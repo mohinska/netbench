@@ -170,10 +170,14 @@ func analyzeDir(dir, baseline string, stdout io.Writer) error {
 		return err
 	}
 	tw := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "step\tstreams\tGbit/s\tRTT p99\tretrans/s\tCPU max\tverdict")
+	fmt.Fprintln(tw, "step\tstreams\tGbit/s\tRTT p99\tHTTP p99\tretrans/s\tCPU max\tverdict")
 	for _, s := range v.Steps {
-		fmt.Fprintf(tw, "%s\t%d\t%.2f\t%.2f ms\t%.0f\t%.0f %%\t%s\n", s.Name, s.Streams, s.ThroughputBps/1e9,
-			s.Stats["rtt_ms"].P99, s.Stats["RetransSegs"].Mean, s.Stats["cpu_busy_pct_max"].P99, s.Verdict)
+		http := "-"
+		if s.HTTP != nil {
+			http = fmt.Sprintf("%.2f ms", s.HTTP.P99Ms)
+		}
+		fmt.Fprintf(tw, "%s\t%d\t%.2f\t%.2f ms\t%s\t%.0f\t%.0f %%\t%s\n", s.Name, s.Streams, s.ThroughputBps/1e9,
+			s.Stats["rtt_ms"].P99, http, s.Stats["RetransSegs"].Mean, s.Stats["cpu_busy_pct_max"].P99, s.Verdict)
 	}
 	tw.Flush()
 	fmt.Fprintf(stdout, "\nRESULT  %s\nreport: %s\n", analyze.Summary(v), filepath.Join(dir, "report.md"))

@@ -85,6 +85,7 @@ func report(r *scenario.Run, v Verdict) string {
 		}
 	}
 
+	b.WriteString(httpTable(v))
 	b.WriteString("\n## Throughput by step\n\n")
 	fmt.Fprintf(&b, "![%s](charts/%s.png)\n", stepsChart, stepsChart)
 	b.WriteString("\n## Metrics over time\n\nAll hosts, baseline and every step on one time axis.\n\n")
@@ -93,6 +94,21 @@ func report(r *scenario.Run, v Verdict) string {
 	}
 
 	fmt.Fprintf(&b, "## Data\n\nRaw files: `%s` (`baseline/`, `steps/<step>/tool/`, `steps/<step>/metrics/`).\n", r.Dir)
+	return b.String()
+}
+
+// httpTable lists the request latency of every step that ran wrk2; empty when none did.
+func httpTable(v Verdict) string {
+	var b strings.Builder
+	for _, s := range v.Steps {
+		if s.HTTP == nil {
+			continue
+		}
+		if b.Len() == 0 {
+			b.WriteString("\n## Request latency by step\n\nwrk2, slowest client. p99/p50 is the scale-free tail measure.\n\n| Step | Requests/s | p50, ms | p95, ms | p99, ms | p99/p50 |\n|---|---:|---:|---:|---:|---:|\n")
+		}
+		fmt.Fprintf(&b, "| %s | %.0f | %.2f | %.2f | %.2f | %.1f |\n", s.Name, s.HTTP.RPS, s.HTTP.P50Ms, s.HTTP.P95Ms, s.HTTP.P99Ms, s.HTTP.Ratio)
+	}
 	return b.String()
 }
 
