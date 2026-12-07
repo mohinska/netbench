@@ -234,3 +234,31 @@ func TestConstantDelayNeedsACleanBaseline(t *testing.T) {
 		t.Errorf("clean baseline: answer %q, want %q", got, AnswerNetwork)
 	}
 }
+
+// Real run of scenarios/cpu-saturation.yaml (stress-ng on the sender, flow capped at 300 Mbit/s).
+func TestCPUSaturationRun(t *testing.T) {
+	v := Analyze(load(t, "cpu-saturation"))
+	if v.Answer != AnswerCPU {
+		t.Errorf("answer %q, want %q", v.Answer, AnswerCPU)
+	}
+	if got := v.Steps[0].Checks[1].Status; got == Fired {
+		t.Errorf("bandwidth rule fired at %.2f Gbit/s of 1", v.Steps[0].ThroughputBps/1e9)
+	}
+}
+
+func TestBusyCPUWhileThroughputGrowsIsNotTheLimit(t *testing.T) {
+	r := load(t, "cpu-saturation")
+	// a second step with twice the load and twice the throughput, same busy CPU
+	st := r.Steps[0]
+	st.Name, st.Streams = "02-streams-2", 2
+	st.Tool = map[string]scenario.ToolResult{}
+	for h, tr := range r.Steps[0].Tool {
+		tr.ThroughputBps *= 2
+		st.Tool[h] = tr
+	}
+	r.Steps = append(r.Steps, st)
+	r.Scenario.Steps = append(r.Scenario.Steps, scenario.Step{Streams: 2})
+	if got := Analyze(r).Steps[1].Verdict; got == AnswerCPU {
+		t.Errorf("verdict %q although throughput doubled", got)
+	}
+}

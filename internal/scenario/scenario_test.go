@@ -52,6 +52,8 @@ func TestParseInvalid(t *testing.T) {
 		{"warmup too long", "warmup: 3s", "warmup: 10s", "warmup"},
 		{"shell in rate", "baseline_duration: 5s", "baseline_duration: 5s\nrate: 1M;reboot", "rate"},
 		{"too many nodes", "- {streams: 1}", "- {streams: 1, nodes: 2}", "steps[0].nodes"},
+		{"stress on unknown host", "baseline_duration: 5s", "baseline_duration: 5s\nstress: {host: h9, cpu: 2}", "stress.host"},
+		{"stress without cpus", "baseline_duration: 5s", "baseline_duration: 5s\nstress: {host: h1, cpu: 0}", "stress.cpu"},
 		{"no baseline", "baseline_duration: 5s", "baseline_duration: 0s", "baseline_duration"},
 	} {
 		t.Run(c.name, func(t *testing.T) {

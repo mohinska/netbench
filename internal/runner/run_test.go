@@ -299,3 +299,18 @@ func TestNodesRunsOnlyTheFirstFlows(t *testing.T) {
 		t.Errorf("h2 client ran %d times, want 1: %q", got, f.calls)
 	}
 }
+
+func TestStressRunsAlongsideTheFlows(t *testing.T) {
+	retryDelay = time.Millisecond
+	sc, err := scenario.Parse([]byte(strings.Replace(twoFlows, "duration:", "stress: {host: h1, cpu: 4}\nduration:", 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := newFake(t)
+	if err := RunSteps(context.Background(), f.exec, sc, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.count("ssh-h1: stress-ng --cpu 4 --timeout 10s"); got != 2 { // once per step
+		t.Errorf("stress-ng ran %d times, want 2: %q", got, f.calls)
+	}
+}

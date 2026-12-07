@@ -45,7 +45,7 @@ func Summary(v Verdict) string {
 	case AnswerBandwidth:
 		return fmt.Sprintf("the link is saturated from step %s", v.FromStep)
 	case AnswerCPU:
-		return fmt.Sprintf("host CPU is the bottleneck from step %s (hosts and routers share one CPU on the testbed)", v.FromStep)
+		return fmt.Sprintf("host CPU is saturated from step %s: a possible CPU limit (hosts and routers share one CPU on the testbed)", v.FromStep)
 	case AnswerScaling:
 		return fmt.Sprintf("more load stops adding throughput from step %s, the cause is not identified", v.FromStep)
 	case AnswerNone:
