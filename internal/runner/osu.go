@@ -52,11 +52,17 @@ func ParseOSU(data []byte, bench string) (scenario.ToolResult, error) {
 const dataIface = "eth1"
 
 // osuCmd runs a two-rank benchmark from the first host: rank 0 there, rank 1 on the peer, both addressed by data IP.
-func osuCmd(bench string, size int, fromIP, toIP string) string {
+func osuCmd(bench string, size, iterations int, fromIP, toIP string) string {
 	b := osuBenchmarks[bench]
 	if size == 0 {
 		size = b.Size
 	}
+	warm := b.Warm
+	if iterations == 0 {
+		iterations = b.Iterations
+	} else {
+		warm = max(1, iterations/10)
+	}
 	return fmt.Sprintf("mpirun -launcher ssh -genv UCX_NET_DEVICES=%s -genv UCX_TLS=tcp,self,sm -n 2 -ppn 1 -hosts %s,%s %s/%s/%s -m %d:%d -i %d -x %d",
-		dataIface, fromIP, toIP, osuRoot, b.Dir, bench, size, size, b.Iterations, b.Warm)
+		dataIface, fromIP, toIP, osuRoot, b.Dir, bench, size, size, iterations, warm)
 }

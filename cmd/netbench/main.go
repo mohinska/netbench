@@ -25,6 +25,8 @@ const usage = `usage: netbench <command>
 commands:
   run <scenario.yaml>     run a scenario (controller)
   agent                   collect host metrics (started by run)
+  compare <alone-dir>... <together-dir>
+                          isolation ratio of each workload run alone vs in the mixed run
   analyze [--baseline <results/dir>] <results/dir>
                           analyze saved results (--baseline: take the no-load baseline from another run)
 `
@@ -44,6 +46,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return agentCmd(args[1:], stderr)
 	case "analyze":
 		return analyzeCmd(args[1:], stdout, stderr)
+	case "compare":
+		return compareCmd(args[1:], stdout, stderr)
 	}
 	fmt.Fprintf(stderr, "netbench: unknown command %q\n\n%s", args[0], usage)
 	return 2
@@ -127,6 +131,30 @@ func agentCmd(args []string, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "netbench:", err)
 		return 1
 	}
+	return 0
+}
+
+// compareCmd prints, for each workload of a mixed run, how it did alone and together.
+func compareCmd(args []string, stdout, stderr io.Writer) int {
+	if len(args) < 2 {
+		fmt.Fprintln(stderr, "usage: netbench compare <alone-dir>... <together-dir>")
+		return 2
+	}
+	var runs []*scenario.Run
+	for _, d := range args {
+		r, err := scenario.LoadRun(d)
+		if err != nil {
+			fmt.Fprintf(stderr, "netbench compare: %v\n", err)
+			return 1
+		}
+		runs = append(runs, r)
+	}
+	cs := analyze.Compare(runs[:len(runs)-1], runs[len(runs)-1])
+	if len(cs) == 0 {
+		fmt.Fprintln(stderr, "netbench compare: no sending host appears in both an alone run and the mixed run")
+		return 1
+	}
+	analyze.WriteChanges(stdout, cs)
 	return 0
 }
 

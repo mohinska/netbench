@@ -320,3 +320,36 @@ func TestOSUDelayNeedsACleanBaseline(t *testing.T) {
 		t.Error("report lacks the MPI table")
 	}
 }
+
+// Real mixed runs: each workload is compared with its alone run, with the metrics its own generator reports.
+func TestCompareMixedRuns(t *testing.T) {
+	ai, fe, st := load(t, "mixed-ai-alone"), load(t, "mixed-frontend-alone"), load(t, "mixed-storage-alone")
+	metrics := func(cs []Change) map[string]bool {
+		m := map[string]bool{}
+		for _, c := range cs {
+			m[c.Host+" "+c.Metric] = true
+			if c.Ratio <= 0 {
+				t.Errorf("%s %s: ratio %v", c.Host, c.Metric, c.Ratio)
+			}
+		}
+		return m
+	}
+	got := metrics(Compare([]*scenario.Run{ai, fe}, load(t, "mixed-ai-frontend")))
+	for _, want := range []string{"h1 MPI latency, µs", "h2 requests/s", "h2 request p50, ms", "h2 request p99, ms"} {
+		if !got[want] {
+			t.Errorf("AI + frontend: no row %q in %v", want, got)
+		}
+	}
+	got = metrics(Compare([]*scenario.Run{ai, st}, load(t, "mixed-ai-storage")))
+	for _, want := range []string{"h1 MPI latency, µs", "h3 throughput, Gbit/s", "h3 TCP RTT mean, ms"} {
+		if !got[want] {
+			t.Errorf("AI + storage: no row %q in %v", want, got)
+		}
+	}
+	if got["h3 MPI latency, µs"] { // iperf3's mean RTT is a TCP RTT, not an MPI latency
+		t.Error("iperf3 RTT reported as MPI latency")
+	}
+	if len(Compare(nil, load(t, "mixed-ai-frontend"))) != 0 {
+		t.Error("rows without any alone run")
+	}
+}
