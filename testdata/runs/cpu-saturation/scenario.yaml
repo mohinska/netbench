@@ -1,0 +1,23 @@
+# Host CPU saturation: stress-ng loads every core of the sender while a capped flow runs.
+# Expect: the CPU rule fires while the link is far from saturated (300 Mbit/s of 1 Gbit/s).
+# On this testbed stress-ng does not slow iperf3 (the scheduler is fair and 1 Gbit/s needs less than a core), so this
+# checks that the symptom is detected, not that CPU limits throughput.
+name: cpu-saturation
+generator: iperf3
+
+hosts:
+  h1: {ssh: clab-netbench-h1, ip: 10.0.1.2}
+  h4: {ssh: clab-netbench-h4, ip: 10.0.4.2}
+
+flows:
+  - {from: h1, to: h4}
+
+steps:
+  - {streams: 1}
+
+rate: 300M
+capacity: 1G
+stress: {host: h1, cpu: 16}
+duration: 15s
+warmup: 3s
+baseline_duration: 8s

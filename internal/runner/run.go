@@ -78,8 +78,18 @@ func runStep(ctx context.Context, ex Exec, sc *scenario.Scenario, step string, s
 	if st.Nodes > 0 {
 		flows = flows[:st.Nodes]
 	}
-	errs := make([]error, len(flows))
+	errs := make([]error, len(flows)+1)
 	var wg sync.WaitGroup
+	if sc.Stress != nil { // CPU load on one host for as long as the step runs
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			cmd := fmt.Sprintf("stress-ng --cpu %d --timeout %ds", sc.Stress.CPU, int(sc.Duration/time.Second))
+			if _, err := ex(sctx, sc.Hosts[sc.Stress.Host].SSH, cmd); err != nil {
+				errs[len(flows)] = fmt.Errorf("stress-ng on %s: %w", sc.Stress.Host, err)
+			}
+		}()
+	}
 	for k, f := range flows {
 		wg.Add(1)
 		go func() {
