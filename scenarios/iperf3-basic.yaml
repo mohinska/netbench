@@ -14,6 +14,7 @@ steps:
   - {streams: 4}
   - {streams: 8}
 
+capacity: 1G # link rate on the path; the bandwidth rule compares throughput with it
 duration: 10s
 warmup: 3s # not counted in the result
 baseline_duration: 10s

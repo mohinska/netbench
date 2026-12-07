@@ -22,9 +22,12 @@ const (
 	NotChecked Status = "not checked" // the metrics the rule needs were not collected
 )
 
-// Answer of the whole run.
+// Answer of the whole run and verdict of one step.
 const (
 	AnswerNetwork    = "network"
+	AnswerBandwidth  = "bandwidth"
+	AnswerCPU        = "host cpu"
+	AnswerScaling    = "scaling stops" // more load adds no throughput, and no rule says why
 	AnswerNone       = "no bottleneck"
 	AnswerNotChecked = "not checked"
 )
@@ -35,7 +38,9 @@ var Thresholds = struct {
 	RetransPerSec float64 // step minus baseline, segments per second per host
 	ProbeLoss     float64 // step minus baseline, fraction of lost probes
 	CPUSaturated  float64 // busiest core p99, percent
-}{RTTRatio: 2, RetransPerSec: 10, ProbeLoss: 0.05, CPUSaturated: 90}
+	CapacityShare float64 // throughput / link capacity at which the link counts as saturated
+	ScalingGain   float64 // smaller throughput gain than this after more load = scaling stopped
+}{RTTRatio: 2, RetransPerSec: 10, ProbeLoss: 0.05, CPUSaturated: 90, CapacityShare: 0.9, ScalingGain: 0.05}
 
 // Stat summarizes one metric key over all hosts of a step (or of the baseline).
 type Stat struct {
@@ -70,12 +75,21 @@ type Verdict struct {
 	Steps    []Step          `json:"steps"`
 }
 
-const ruleNetwork = "network: latency / loss"
+const (
+	ruleNetwork   = "network: latency / loss"
+	ruleBandwidth = "bandwidth: link saturated"
+	ruleCPU       = "host cpu: saturated"
+	ruleScaling   = "scaling: more load, no more throughput"
+)
+
+// ruleOf maps a step verdict to the rule that produced it.
+var ruleOf = map[string]string{AnswerNetwork: ruleNetwork, AnswerBandwidth: ruleBandwidth, AnswerCPU: ruleCPU, AnswerScaling: ruleScaling}
 
 // Names of the requirements in docs/traffic-profiles.md that the symptoms of ruleNetwork point at.
 const (
-	ReqLoss = "Loss and reordering"
-	ReqTail = "Tail latency and jitter"
+	ReqLoss      = "Loss and reordering"
+	ReqTail      = "Tail latency and jitter"
+	ReqBandwidth = "Bandwidth"
 )
 
 func dedup(in []string) []string {
@@ -88,37 +102,111 @@ func dedup(in []string) []string {
 	return out
 }
 
-// Analyze applies the rules to every step of r.
+// Analyze applies the rules to every step of r. In one step the verdict is the first rule that fired, in the order
+// bandwidth, host cpu, network, scaling: a saturated link explains its own queueing, and a saturated CPU explains
+// a slow stack, so neither is reported as a network problem.
 func Analyze(r *scenario.Run) Verdict {
 	v := Verdict{Scenario: r.Scenario.Name, Answer: AnswerNotChecked, Baseline: summarize(r.Baseline)}
+	capacity := r.Scenario.CapacityBps()
 	checked := false
-	for _, s := range r.Steps {
+	for i, s := range r.Steps {
 		st := Step{Name: s.Name, Streams: s.Streams, Nodes: s.Nodes, Stats: summarize(s.Metrics)}
 		for _, t := range s.Tool {
 			st.ThroughputBps += t.ThroughputBps
 		}
-		c := networkRule(st.Stats, v.Baseline)
-		st.Checks = []Check{c}
-		switch c.Status {
-		case Fired:
+		net := networkRule(st.Stats, v.Baseline)
+		bw := bandwidthRule(st.ThroughputBps, capacity)
+		cpu := cpuRule(st.Stats)
+		var scale Check
+		if i == 0 {
+			scale = Check{Rule: ruleScaling, Status: NotChecked, Evidence: "first step: nothing to compare with"}
+		} else {
+			prev := v.Steps[i-1]
+			scale = scalingRule(prev.ThroughputBps, st.ThroughputBps, stepLoad(prev, r.Scenario), stepLoad(st, r.Scenario))
+		}
+		st.Checks = []Check{net, bw, cpu, scale}
+		st.Verdict = AnswerNotChecked
+		switch {
+		case bw.Status == Fired:
+			st.Verdict = AnswerBandwidth
+		case cpu.Status == Fired:
+			st.Verdict = AnswerCPU
+		case net.Status == Fired:
 			st.Verdict = AnswerNetwork
-			if v.FromStep == "" {
-				v.FromStep = s.Name
-			}
-		case NotFired:
-			st.Verdict, checked = AnswerNone, true
-		default:
-			st.Verdict = AnswerNotChecked
+		case scale.Status == Fired:
+			st.Verdict = AnswerScaling
+		case net.Status == NotFired:
+			st.Verdict = AnswerNone
+		}
+		if st.Verdict == AnswerNone {
+			checked = true
+		} else if st.Verdict != AnswerNotChecked && v.FromStep == "" {
+			v.FromStep, v.Answer = s.Name, st.Verdict
 		}
 		v.Steps = append(v.Steps, st)
 	}
-	switch {
-	case v.FromStep != "":
-		v.Answer = AnswerNetwork
-	case checked:
+	if v.FromStep == "" && checked {
 		v.Answer = AnswerNone
 	}
 	return v
+}
+
+// stepLoad is the amount of generated traffic of a step: parallel streams times the senders running.
+func stepLoad(st Step, sc *scenario.Scenario) int {
+	n := st.Nodes
+	if n == 0 {
+		n = len(sc.Flows)
+	}
+	return st.Streams * n
+}
+
+// bandwidthRule: throughput reaches CapacityShare of the link capacity given in the scenario.
+func bandwidthRule(throughput, capacity float64) Check {
+	c := Check{Rule: ruleBandwidth, Status: NotChecked, Evidence: "scenario has no capacity"}
+	if capacity <= 0 {
+		return c
+	}
+	share := throughput / capacity
+	c.Evidence = fmt.Sprintf("throughput %.2f Gbit/s = %.0f %% of capacity %.2f Gbit/s", throughput/1e9, 100*share, capacity/1e9)
+	c.Status = NotFired
+	if share >= Thresholds.CapacityShare {
+		c.Status, c.Requirements = Fired, []string{ReqBandwidth}
+	}
+	return c
+}
+
+// cpuRule: the busiest core of some host is saturated. On the testbed hosts and routers share one CPU, so this
+// can also be the cost of forwarding, not only of the generator.
+func cpuRule(s map[string]Stat) Check {
+	c := Check{Rule: ruleCPU, Status: NotChecked, Evidence: "no CPU samples"}
+	cpu, ok := s["cpu_busy_pct_max"]
+	if !ok {
+		return c
+	}
+	c.Evidence = fmt.Sprintf("busiest core p99 %.0f %%", cpu.P99)
+	c.Status = NotFired
+	if cpu.P99 >= Thresholds.CPUSaturated {
+		c.Status = Fired
+	}
+	return c
+}
+
+// scalingRule: the load went up against the previous step but throughput gained less than ScalingGain.
+func scalingRule(prevT, t float64, prevLoad, curLoad int) Check {
+	c := Check{Rule: ruleScaling, Status: NotFired}
+	if curLoad <= prevLoad {
+		c.Status, c.Evidence = NotChecked, fmt.Sprintf("load did not grow (%d → %d flows × streams)", prevLoad, curLoad)
+		return c
+	}
+	gain := 0.0
+	if prevT > 0 {
+		gain = t/prevT - 1
+	}
+	c.Evidence = fmt.Sprintf("load %d → %d, throughput %.2f → %.2f Gbit/s (%+.0f %%)", prevLoad, curLoad, prevT/1e9, t/1e9, 100*gain)
+	if gain < Thresholds.ScalingGain {
+		c.Status = Fired
+	}
+	return c
 }
 
 // networkRule: RTT, retransmits or probe loss grow against the baseline while the CPU is not saturated.

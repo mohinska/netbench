@@ -1,5 +1,5 @@
 # Parallel TCP streams on one flow h1 -> h4 across the spine: does throughput still grow with more streams?
-# Needs a link capacity limit to show anything (clean 1 Gbit/s is already full with 1 stream).
+# On clean 1 Gbit/s one stream already fills the link, so throughput stays flat; run it under a profile to see scaling.
 name: iperf3-streams
 generator: iperf3
 
@@ -16,6 +16,7 @@ steps:
   - {streams: 4}
   - {streams: 8}
 
+capacity: 1G # link rate on the path; the bandwidth rule compares throughput with it
 duration: 12s
 warmup: 3s
 baseline_duration: 8s
