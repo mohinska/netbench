@@ -111,6 +111,8 @@ func runFlow(ctx context.Context, ex Exec, sc *scenario.Scenario, k int, f scena
 		return runIperf3(ctx, ex, sc, k, f, st.Streams, runDir, step)
 	case "wrk2":
 		return runWrk2(ctx, ex, sc, f, st, runDir, step)
+	case "osu":
+		return runOSU(ctx, ex, sc, f, st, runDir, step)
 	default:
 		return fmt.Errorf("%s -> %s: generator %q has no runner", f.From, f.To, g)
 	}
@@ -127,6 +129,20 @@ func runWrk2(ctx context.Context, ex Exec, sc *scenario.Scenario, f scenario.Flo
 		return fmt.Errorf("%s -> %s: wrk2: %w: %s", f.From, f.To, err, bytes.TrimSpace(out))
 	}
 	res, err := ParseWrk2(out)
+	if err != nil {
+		return fmt.Errorf("%s -> %s: %w", f.From, f.To, err)
+	}
+	return saveResult(runDir, step, f.From, out, res)
+}
+
+// runOSU runs one OSU benchmark between the two hosts of the flow, started from the sender.
+func runOSU(ctx context.Context, ex Exec, sc *scenario.Scenario, f scenario.Flow, st scenario.Step, runDir, step string) error {
+	from, to := sc.Hosts[f.From], sc.Hosts[f.To]
+	out, err := ex(ctx, from.SSH, osuCmd(st.Bench, st.Size, from.IP, to.IP))
+	if err != nil {
+		return fmt.Errorf("%s -> %s: %s: %w: %s", f.From, f.To, st.Bench, err, bytes.TrimSpace(out))
+	}
+	res, err := ParseOSU(out, st.Bench)
 	if err != nil {
 		return fmt.Errorf("%s -> %s: %w", f.From, f.To, err)
 	}
