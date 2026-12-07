@@ -9,7 +9,7 @@ Status: the structure of the requirements part is agreed and all four classes ar
 (first-hand reading, 2026-12). Cloud-native has the most gaps (marked `TODO`): its profile source [10] was not
 re-read, so no requirement relies on it. A number without a stated threshold in the source is left as `TODO` or
 marked as our reading, not guessed. The profile part is literature-based. Measured profiles from our testbed are
-added after the experiments (T15).
+added after the experiments (T15): see "What the testbed showed" before the sources.
 
 ## Summary: what each class needs from the network
 
@@ -277,6 +277,24 @@ framework and message size *(assumption)*; request rate.
 | Path balance (ECMP) | TODO: not covered by the sources read | TODO | TODO | TODO |
 | Isolation | A slow or congested dependency must not spread. Scale-free: p99 inflation of an RPC chain under cross traffic, measured in the mixed-workload experiments | important | In the Social Network benchmark, mismanaging a single dependency raised tail latency 10.4× and needed a long time to recover. This is a software dependency effect; the same amplification applies to network-induced delay *(our inference)* | [9] §1. Fact (software); inference for network |
 | Link failure | TODO: not covered by the sources read | TODO | TODO | TODO |
+
+## What the testbed showed
+
+The demo ([experiments](results/experiments.md), [validation](results/validation.md)) checked part of the scale-free forms
+of these requirements on a 1 Gbit/s virtual leaf-spine. This does not change the targets above; it says which of them a run
+could confirm.
+
+| Requirement | Result of the runs |
+|---|---|
+| Loss and reordering (frontend) | **Confirmed.** 1 % loss: p99/p50 of request latency 1.8 → 318 (one lost packet = a retransmission timeout) |
+| Bandwidth | **Confirmed.** Saturation read as 99 % of capacity at 1 Gbit/s and at a 200 Mbit/s limit |
+| Base latency (AI/HPC) | Measurable: OSU latency 6.4 µs → 10 ms with +20 ms RTT; shows as a verdict only against a clean baseline |
+| Burst / incast (storage, AI/HPC) | **Not reproduced as a collapse:** the `tbf` queue (≈ 2.5 MB) absorbed 5 senders; RTT p99 2.7 → 22 ms |
+| Isolation | **Inconclusive:** no real contention appeared; the shaper holds the rate only approximately |
+| Tail latency of a collective, ECMP, link failure | **Not measured:** OSU prints an average; no per-link counters or failure profile |
+
+Gaps that remain in the sources: no numeric SLA for tail latency, base latency (AI/HPC), isolation or storage block reads,
+and the cloud-native `TODO` rows. [Recommendations](recommendations.md) puts the requirements in order with the tests.
 
 ## Sources
 

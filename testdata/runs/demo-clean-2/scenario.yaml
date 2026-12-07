@@ -1,0 +1,21 @@
+# T6 demo: one capped flow h1 -> h4 across the spine. Run it on `clean` (expect: no bottleneck)
+# and on `lossy` (expect: network, Loss and reordering). Capped at 300 Mbit/s so the link never saturates
+# and the only thing that can move RTT or retransmits is the profile.
+name: demo-loss
+generator: iperf3
+
+hosts:
+  h1: {ssh: clab-netbench-h1, ip: 10.0.1.2}
+  h4: {ssh: clab-netbench-h4, ip: 10.0.4.2}
+
+flows:
+  - {from: h1, to: h4}
+
+steps:
+  - {streams: 1}
+
+rate: 300M # per stream
+capacity: 1G # link rate on the path; the bandwidth rule compares throughput with it
+duration: 15s
+warmup: 3s
+baseline_duration: 10s
