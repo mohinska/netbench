@@ -5,10 +5,11 @@ and what they need from the network (the *requirements*, in SLA form). The requi
 of the project: the test scenario matrix and the experiments are built from them. The PoC utility only
 demonstrates how some of them can be checked from host metrics.
 
-Status: the structure of the requirements part is agreed. **AI/HPC backend and distributed storage are filled**
-from the sources (first-hand reading, 2026-12); frontend / HTTP and cloud-native are still `TODO`. A number
-without a stated threshold in the source is left as `TODO`, not guessed. The profile part is literature-based.
-Measured profiles from our testbed are added after the experiments (T15).
+Status: the structure of the requirements part is agreed and all four classes are filled from the sources
+(first-hand reading, 2026-12). Cloud-native has the most gaps (marked `TODO`): its profile source [10] was not
+re-read, so no requirement relies on it. A number without a stated threshold in the source is left as `TODO` or
+marked as our reading, not guessed. The profile part is literature-based. Measured profiles from our testbed are
+added after the experiments (T15).
 
 ## Summary: what each class needs from the network
 
@@ -18,13 +19,13 @@ Priority: **critical** = a violation breaks the workload's goal; **important** =
 | Requirement | AI/HPC backend | Frontend / HTTP | Distributed storage | Cloud-native |
 |---|---|---|---|---|
 | Goal | Iteration completion time | p99 request latency | Goodput, no throughput collapse | End-to-end request tail |
-| Bandwidth | **critical** | TODO | important | TODO |
-| Base latency | important | TODO | important | TODO |
-| Tail latency and jitter | **critical** | TODO | important | TODO |
-| Loss and reordering | **critical** | **critical** | **critical** (synchronized reads) | TODO |
-| Burst / incast tolerance | **critical** | TODO | **critical** | TODO |
-| Path balance (ECMP) | **critical** | TODO | important | TODO |
-| Isolation from other traffic | important | TODO | important | TODO |
+| Bandwidth | **critical** | — | important | TODO |
+| Base latency | important | important | important | important |
+| Tail latency and jitter | **critical** | **critical** | important | **critical** |
+| Loss and reordering | **critical** | **critical** | **critical** (synchronized reads) | important |
+| Burst / incast tolerance | **critical** | **critical** | **critical** | TODO |
+| Path balance (ECMP) | **critical** | — | important | TODO |
+| Isolation from other traffic | important | **critical** | important | important |
 | Behaviour on link failure | **critical** | TODO | important | TODO |
 
 ## Method
@@ -183,14 +184,14 @@ covers the North-South request/response part; the fan-out to caches behind the w
 
 | Requirement | Target | Priority | Mechanism → consequence | Source / status |
 |---|---|---|---|---|
-| Bandwidth | TODO | TODO | TODO | TODO |
-| Base latency | TODO | TODO | TODO | TODO |
-| Tail latency and jitter | TODO | TODO | TODO | TODO |
-| Loss and reordering | TODO: loss fraction at a given load | critical | A lost packet in a short flow (2–20 KB) often means a retransmission timeout, far longer than the flow itself, and it lands in the tail | [3][8]; fact, threshold TODO |
-| Burst / incast tolerance | TODO | TODO | TODO | TODO |
-| Path balance (ECMP) | TODO | TODO | TODO | TODO |
-| Isolation | TODO | TODO | TODO | TODO |
-| Link failure | TODO | TODO | TODO | TODO |
+| Bandwidth | Low per host: at Facebook the average 1-minute host link utilization was below 1 % on 10 Gbit/s links; median 10–20 % on RSW–CSW links, busiest 5 % of links 23–46 % (*at source's scale*) | — | Load balancing spreads traffic so evenly that demand is stable over sub-second intervals; capacity is not what decides the SLA, queueing is | [2] §4.1, §5. Fact |
+| Base latency | Unloaded RTT ≈ 100 µs intra-rack and < 250 µs inter-rack (*at source's scale*), small against per-task deadlines of 10–100 ms inside an all-up SLA of 230–300 ms | important | A request makes 1–4 partition/aggregate iterations (up to 20), so per-hop delays add up and lag in one layer delays the next | [3] §2.1. Fact |
+| Tail latency and jitter | p99.9 of worker responses inside the 10–100 ms task deadline; queueing delay kept far below it. Scale-free: p99.9 / median response time. Measured: with long flows on the same queue 90 % of responses waited < 1 ms, 10 % waited 1–14 ms | critical | A task that misses its deadline is dropped from the result (lower quality or long lag for ≥ 1 in 1000 responses). Long flows build queues in shallow shared buffers, so short flows wait behind them even with no loss. In one measured service at ≈ 350 Mbit/s peak per server, TCP p99 was 700 µs with spikes of several ms, against 90 µs for RDMA without drops | [3] §2.1–§2.3; [13] §5. Fact |
+| Loss and reordering | No packet loss on short query flows. Stack RTO_min was 300 ms against 10–100 ms deadlines | critical | A 2 KB response is two packets, so one loss almost always means a timeout, and the response misses the aggregator deadline | [3] §2.3.2. Fact |
+| Burst / incast tolerance | Absorb a fan-in of tens of workers answering together. Production case: 43 workers × 2 KB = 86 KB (≈ 1 ms at 1 Gbit/s) still caused loss because long flows occupied the queue | critical | Partition/aggregate synchronizes the responses. All but one arrived within 12.4 ms; the lost one came back after RTO_min (300 ms). Developers capped responses at 2 KB and jittered requests over a 10 ms window to avoid timeouts; switching the jitter off cut the 95th percentile 10× but doubled the 99.9th | [3] §2.3.2. Fact |
+| Path balance (ECMP) | Not a binding requirement: many small flows spread evenly; heavy hitters are not much larger than the median flow | — | Hash-based balancing works with high flow entropy; the contrast with AI/HPC is the point | [2] §5. Fact |
+| Isolation | Short query flows must not queue behind background bulk flows. Scale-free: p99 inflation of the HTTP workload when bulk traffic shares the path, measured in the mixed-workload experiments | critical | Queue buildup from large flows is the second delay source after incast and needs no packet loss; the switch buffer is shared between both kinds of flow | [3] §2.3. Fact; threshold TODO |
+| Link failure | TODO: not covered by the sources read | TODO | TODO | TODO |
 
 ## Distributed storage
 
@@ -268,14 +269,14 @@ framework and message size *(assumption)*; request rate.
 
 | Requirement | Target | Priority | Mechanism → consequence | Source / status |
 |---|---|---|---|---|
-| Bandwidth | TODO | TODO | TODO | TODO |
-| Base latency | TODO | TODO | TODO | TODO |
-| Tail latency and jitter | TODO | TODO | TODO | TODO |
-| Loss and reordering | TODO | TODO | TODO | TODO |
-| Burst / incast tolerance | TODO | TODO | TODO | TODO |
-| Path balance (ECMP) | TODO | TODO | TODO | TODO |
-| Isolation | TODO | TODO | TODO | TODO |
-| Link failure | TODO | TODO | TODO | TODO |
+| Bandwidth | TODO: no source states per-service bandwidth | TODO | The measured cost of the network in microservices is processing time, not bandwidth | TODO |
+| Base latency | Low, stable per-hop latency: every call in the graph pays it. In DeathStarBench, network processing took 36.3 % of the Social Network's execution time (3.8 ms end to end) against 13.6 % for a monolithic MongoDB (0.38 ms) | important | Microservices spend much more time sending and processing RPCs, so base latency multiplies along the call chain. Offloading RPC processing to an FPGA improved network performance 10–60× | [9] §1, Fig. 3. Fact (benchmark, at source's scale) |
+| Tail latency and jitter | Per-hop p99 much tighter than the end-to-end target. Responses within 100 ms feel fluid to users | critical | Variability of each component is magnified at the service level: with 10 ms typical and 1 s p99 servers, 100 parallel calls make 63 % of requests exceed 1 s; at 1 slow in 10,000 and 2,000 servers, almost 1 in 5 do. In a real Google service p99 of one request was 10 ms but 140 ms for all. Queueing in switches amplifies it | [8] pp. 74–77. Fact |
+| Loss and reordering | No retransmission timeout on an RPC (assumption: sources measure this on partition/aggregate traffic, not on microservice RPCs) | important | A 200–300 ms timeout on one call adds directly to the request tail and is amplified by fan-out and call depth *(our inference from [3] and [8])* | [3], [8]. Assumption |
+| Burst / incast tolerance | TODO: not covered by the sources read | TODO | TODO | TODO |
+| Path balance (ECMP) | TODO: not covered by the sources read | TODO | TODO | TODO |
+| Isolation | A slow or congested dependency must not spread. Scale-free: p99 inflation of an RPC chain under cross traffic, measured in the mixed-workload experiments | important | In the Social Network benchmark, mismanaging a single dependency raised tail latency 10.4× and needed a long time to recover. This is a software dependency effect; the same amplification applies to network-induced delay *(our inference)* | [9] §1. Fact (software); inference for network |
+| Link failure | TODO: not covered by the sources read | TODO | TODO | TODO |
 
 ## Sources
 
