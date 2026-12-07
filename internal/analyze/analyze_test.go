@@ -262,3 +262,30 @@ func TestBusyCPUWhileThroughputGrowsIsNotTheLimit(t *testing.T) {
 		t.Errorf("verdict %q although throughput doubled", got)
 	}
 }
+
+// Real runs of scenarios/http-tail.yaml (wrk2, 2 KB answers): clean vs 1 % loss on the uplinks.
+// One lost packet costs a retransmission timeout, so the tail detaches from the median.
+func TestHTTPTailUnderLoss(t *testing.T) {
+	clean, lossy := Analyze(load(t, "http-clean")), Analyze(load(t, "http-lossy"))
+	for _, s := range clean.Steps {
+		if s.HTTP == nil || s.HTTP.Ratio > 5 {
+			t.Errorf("clean %s: p99/p50 %+v, want a ratio of a few", s.Name, s.HTTP)
+		}
+	}
+	first := lossy.Steps[0]
+	if first.HTTP == nil || first.HTTP.Ratio < 100 {
+		t.Errorf("lossy %s: p99/p50 %+v, want > 100", first.Name, first.HTTP)
+	}
+	if lossy.Answer != AnswerNetwork {
+		t.Errorf("lossy answer %q, want %q", lossy.Answer, AnswerNetwork)
+	}
+	out := t.TempDir()
+	r := load(t, "http-lossy")
+	if err := Write(out, r, lossy); err != nil {
+		t.Fatal(err)
+	}
+	report, _ := os.ReadFile(filepath.Join(out, "report.md"))
+	if !strings.Contains(string(report), "## Request latency by step") {
+		t.Error("report lacks the request latency table")
+	}
+}
