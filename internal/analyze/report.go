@@ -19,6 +19,8 @@ import (
 // chartKeys are drawn over time in report.md, one PNG each.
 var chartKeys = []string{"rtt_ms", "RetransSegs", "cpu_busy_pct_max"}
 
+const stepsChart = "throughput_by_step" // charts/throughput_by_step.png: total throughput of every step
+
 // Write saves verdict.json, report.md and charts/*.png into dir.
 func Write(dir string, r *scenario.Run, v Verdict) error {
 	if err := scenario.WriteJSON(filepath.Join(dir, "verdict.json"), v); err != nil {
@@ -28,6 +30,9 @@ func Write(dir string, r *scenario.Run, v Verdict) error {
 		if err := chart(filepath.Join(dir, "charts", key+".png"), key, r); err != nil {
 			return fmt.Errorf("chart %s: %w", key, err)
 		}
+	}
+	if err := chartSteps(filepath.Join(dir, "charts", stepsChart+".png"), v); err != nil {
+		return fmt.Errorf("chart %s: %w", stepsChart, err)
 	}
 	return os.WriteFile(filepath.Join(dir, "report.md"), []byte(report(r, v)), 0o644)
 }
@@ -65,6 +70,8 @@ func report(r *scenario.Run, v Verdict) string {
 		}
 	}
 
+	b.WriteString("\n## Throughput by step\n\n")
+	fmt.Fprintf(&b, "![%s](charts/%s.png)\n", stepsChart, stepsChart)
 	b.WriteString("\n## Metrics over time\n\nAll hosts, baseline and every step on one time axis.\n\n")
 	for _, key := range chartKeys {
 		fmt.Fprintf(&b, "![%s](charts/%s.png)\n\n", key, key)
@@ -72,6 +79,27 @@ func report(r *scenario.Run, v Verdict) string {
 
 	fmt.Fprintf(&b, "## Data\n\nRaw files: `%s` (`baseline/`, `steps/<step>/tool/`, `steps/<step>/metrics/`).\n", r.Dir)
 	return b.String()
+}
+
+// chartSteps draws the total throughput of each step, in Gbit/s.
+func chartSteps(path string, v Verdict) error {
+	names := make([]string, len(v.Steps))
+	pts := make(plotter.XYs, len(v.Steps))
+	for i, s := range v.Steps {
+		names[i], pts[i].X, pts[i].Y = s.Name, float64(i), s.ThroughputBps/1e9
+	}
+	p := plot.New()
+	p.Title.Text = "throughput by step"
+	p.Y.Label.Text = "Gbit/s"
+	p.Y.Min = 0
+	p.NominalX(names...)
+	if err := plotutil.AddLinePoints(p, "total", pts); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return p.Save(7*vg.Inch, 3*vg.Inch, path)
 }
 
 // chart draws key over time, one line per host.

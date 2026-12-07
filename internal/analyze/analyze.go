@@ -55,7 +55,8 @@ type Check struct {
 type Step struct {
 	Name          string          `json:"name"`
 	Streams       int             `json:"streams"`
-	ThroughputBps float64         `json:"throughput_bps"` // sum over sending hosts
+	Nodes         int             `json:"nodes,omitempty"` // 0 = all flows
+	ThroughputBps float64         `json:"throughput_bps"`  // sum over sending hosts
 	Stats         map[string]Stat `json:"stats"`
 	Checks        []Check         `json:"checks"`
 	Verdict       string          `json:"verdict"`
@@ -92,7 +93,7 @@ func Analyze(r *scenario.Run) Verdict {
 	v := Verdict{Scenario: r.Scenario.Name, Answer: AnswerNotChecked, Baseline: summarize(r.Baseline)}
 	checked := false
 	for _, s := range r.Steps {
-		st := Step{Name: s.Name, Streams: s.Streams, Stats: summarize(s.Metrics)}
+		st := Step{Name: s.Name, Streams: s.Streams, Nodes: s.Nodes, Stats: summarize(s.Metrics)}
 		for _, t := range s.Tool {
 			st.ThroughputBps += t.ThroughputBps
 		}

@@ -47,6 +47,7 @@ type Sample struct {
 type StepResult struct {
 	Name    string // directory name, see StepName
 	Streams int
+	Nodes   int                   // 0 = all flows
 	Tool    map[string]ToolResult // by host
 	Metrics map[string][]Sample   // by host
 }
@@ -59,8 +60,14 @@ type Run struct {
 	Steps    []StepResult        // same order as Scenario.Steps
 }
 
-// StepName is the directory name of step i (0-based): 01-streams-4.
-func StepName(i int, s Step) string { return fmt.Sprintf("%02d-streams-%d", i+1, s.Streams) }
+// StepName is the directory name of step i (0-based): 01-streams-4, or 01-streams-4-nodes-2 when nodes are stepped.
+func StepName(i int, s Step) string {
+	n := fmt.Sprintf("%02d-streams-%d", i+1, s.Streams)
+	if s.Nodes > 0 {
+		n += fmt.Sprintf("-nodes-%d", s.Nodes)
+	}
+	return n
+}
 
 func ToolPath(runDir, step, host string) string {
 	return filepath.Join(runDir, "steps", step, "tool", host+".json")
@@ -111,7 +118,7 @@ func LoadRun(dir string) (*Run, error) {
 		if err != nil {
 			return nil, fmt.Errorf("step %s: %w", name, err)
 		}
-		r.Steps = append(r.Steps, StepResult{Name: name, Streams: st.Streams, Tool: tool, Metrics: metrics})
+		r.Steps = append(r.Steps, StepResult{Name: name, Streams: st.Streams, Nodes: st.Nodes, Tool: tool, Metrics: metrics})
 	}
 	return r, nil
 }

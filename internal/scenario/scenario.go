@@ -47,6 +47,9 @@ type Flow struct {
 // Step is one load level of a stepped run.
 type Step struct {
 	Streams int `yaml:"streams"`
+	// Nodes is how many of the flows run in this step (the first N of Scenario.Flows); 0 = all of them.
+	// With several senders into one receiver it is the fan-in of an incast.
+	Nodes int `yaml:"nodes"`
 }
 
 var rateRE = regexp.MustCompile(`^[1-9][0-9]*[KMG]?$`)
@@ -130,6 +133,9 @@ func (s *Scenario) Validate() error {
 	for i, st := range s.Steps {
 		if st.Streams <= 0 {
 			bad("steps[%d].streams: must be > 0", i)
+		}
+		if st.Nodes < 0 || st.Nodes > len(s.Flows) {
+			bad("steps[%d].nodes: must be between 0 and the number of flows (%d)", i, len(s.Flows))
 		}
 	}
 	if s.Duration <= 0 {
