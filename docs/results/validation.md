@@ -37,7 +37,34 @@ Three runs of the same clean condition (`demo-loss.yaml`, `clean.sh`), nothing e
 
 What this means for the demo: the loss (retransmits ×39), bandwidth (99 % of capacity) and delay (×120 against a clean
 baseline) conditions are far outside the spread; RTT-ratio and CPU-percent rules close to their thresholds are not reliable.
-Repeating each condition and requiring it to hold in several runs would be the next step; it was not done.
+The repeats below check how often the verdicts hold.
+
+## Repeats
+
+Five repetitions of each condition with `testbed/bench.sh 5`, on a second machine (macOS, OrbStack VM, arm64). The
+runs above were made on Linux; compare ratios between the two, not absolute values. One row per run step is in
+[repeats.csv](repeats.csv) (`python3 testbed/bench-summary.py results/bench docs/results/repeats.csv`). Values are
+median (min–max).
+
+| Condition | Expected | Verdict as expected | Numbers |
+|---|---|---|---|
+| Clean, `demo-loss` | no bottleneck | 5 of 5 | RTT p99 0.13 ms (0.11–0.19); retrans 0/s (0–0.2); busiest core 10 % (5–27) |
+| Loss 1 %, `demo-loss` | network | 5 of 5 | retrans 40/s (33–42); RTT p99 1.49 ms (0.23–4.12) |
+| Bandwidth 200 Mbit/s | bandwidth | 5 of 5 | 0.199 Gbit/s (0.198–0.199) |
+| Delay, baseline from the clean run of the same repetition | network | 5 of 5 | RTT p99 27 ms (26–27.4) |
+| CPU saturation | host cpu | 5 of 5 | busiest core 100 % |
+| HTTP clean, 3 request rates | no bottleneck | 15 of 15 | at 500 req/s: p99/p50 2.3 (2.1–17.2) |
+| HTTP loss 1 %, 3 request rates | network | 15 of 15 | at 500 req/s: p99/p50 149 (98–204) |
+| Uncapped flows on a clean 1 Gbit/s link (`iperf3-incast`, 20 ms queue, 1–5 senders, 3 repetitions) | bandwidth | **0 of 12: all read "network"** | 0.75–0.86 Gbit/s in total |
+
+What the repeats add:
+
+- **A false verdict on the second machine.** The shaped 1 Gbit/s link delivers only 0.75–0.86 Gbit/s there, below the
+  0.9 × capacity threshold, so the saturation rule stays silent and the queue (RTT p99 5–30 ms against about 0.2 ms)
+  reads as a network problem. On Linux the same single flow reached 0.99 Gbit/s. The saturation rule works only when
+  `capacity` matches what the path can deliver. Neither `capacity` nor the threshold was changed to hide this.
+- **Retransmits are the stable loss signal.** RTT p99 under loss was sometimes at the baseline level.
+- **One clean HTTP run had a long tail** (p99 35.7 ms, p99/p50 17.2) and still read "no bottleneck".
 
 ## What was not validated
 
@@ -46,4 +73,4 @@ Repeating each condition and requiring it to hold in several runs would be the n
   through retransmits.
 - **CPU as a real limit.** `stress-ng` does not slow iperf3 here (a fair scheduler, and 1 Gbit/s needs less than a core).
   The run shows that the symptom is detected, not that the CPU limits throughput.
-- **Several repetitions per fault condition.** One run each.
+- **Isolation and MPI.** The mixed and OSU runs were not repeated.

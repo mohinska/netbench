@@ -31,7 +31,7 @@ RUN curl -fsSL https://mvapich.cse.ohio-state.edu/download/mvapich/osu-micro-ben
 
 FROM ubuntu:26.04
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        iperf3 netperf sockperf sysstat iproute2 ethtool iputils-ping traceroute procps \
+        iperf3 sysstat iproute2 ethtool iputils-ping traceroute procps \
         stress-ng nginx mpich \
         openssh-server openssh-client ca-certificates \
     && rm -rf /var/lib/apt/lists/* \

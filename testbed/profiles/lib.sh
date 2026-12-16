@@ -13,7 +13,7 @@ shape() {
     for ep in $eps; do
         node=${ep%%:*} dev=${ep##*:}
         docker exec "$LAB-$node" tc qdisc del dev "$dev" root 2>/dev/null || true
-        docker exec "$LAB-$node" tc qdisc add dev "$dev" root handle 1: tbf rate "$rate" burst 256kb latency 20ms
+        docker exec "$LAB-$node" tc qdisc add dev "$dev" root handle 1: tbf rate "$rate" burst "${BURST:-256kb}" latency "${LATENCY:-20ms}"
         if [ $# -gt 0 ]; then
             docker exec "$LAB-$node" tc qdisc replace dev "$dev" parent 1:1 handle 10: netem "$@"
         fi

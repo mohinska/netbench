@@ -287,12 +287,14 @@ could confirm.
 
 | Requirement | Result of the runs |
 |---|---|
-| Loss and reordering (frontend) | **Confirmed.** 1 % loss: p99/p50 of request latency 1.8 → 318 (one lost packet = a retransmission timeout) |
-| Bandwidth | **Confirmed.** Saturation read as 99 % of capacity at 1 Gbit/s and at a 200 Mbit/s limit |
-| Base latency (AI/HPC) | Measurable: OSU latency 6.4 µs → 10 ms with +20 ms RTT; shows as a verdict only against a clean baseline |
-| Burst / incast (storage, AI/HPC) | **Not reproduced as a collapse:** the `tbf` queue (≈ 2.5 MB) absorbed 5 senders; RTT p99 2.7 → 22 ms |
-| Isolation | **Inconclusive:** the shared queue grew (iperf3 RTT ×2.6) but no workload lost throughput or MPI latency, which a 1 Gbit/s link cannot explain; the shaper holds the rate only approximately |
+| Loss and reordering (frontend) | **Confirmed:** under 1 % loss the request tail detaches from the median (one lost packet = a retransmission timeout) |
+| Bandwidth | **Confirmed** where the shaped link delivers its capacity; on one of the two machines a saturated 1 Gbit/s link read as "network" |
+| Base latency (AI/HPC) | Measurable with OSU; shows as a verdict only against a clean baseline |
+| Burst / incast (storage, AI/HPC) | **Not reproduced as a collapse** with up to 5 senders, also with a shortened queue |
+| Isolation | **Inconclusive:** the shared queue grew but no workload lost throughput or MPI latency, which a 1 Gbit/s link cannot explain; the shaper holds the rate only approximately |
 | Tail latency of a collective, ECMP, link failure | **Not measured:** OSU prints an average; no per-link counters or failure profile |
+
+Numbers, repetitions and limits: [results at a glance](results/experiments.md#1-results-at-a-glance).
 
 Gaps that remain in the sources: no numeric SLA for tail latency, base latency (AI/HPC), isolation or storage block reads,
 and no cloud-native source that measures incast, ECMP or link failure for microservices. [Recommendations](recommendations.md) puts the requirements in order with the tests.

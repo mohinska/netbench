@@ -31,7 +31,7 @@ func TestParseValid(t *testing.T) {
 }
 
 func TestLoadExample(t *testing.T) {
-	if _, err := Load("../../scenarios/iperf3-basic.yaml"); err != nil {
+	if _, err := Load("../../scenarios/iperf3-streams.yaml"); err != nil {
 		t.Fatal(err)
 	}
 }

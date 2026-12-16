@@ -8,7 +8,7 @@ Do not change it after Checkpoint 1, so results stay comparable. Diagram: `docs/
           │  ╲               ╱  │
         leaf1 (AS 65001)    leaf2 (AS 65002)
         │    │    │         │    │    │
-        h1   h2   h3        h4   h5   h6             Linux hosts: iperf3, netperf, sockperf, sshd
+        h1   h2   h3        h4   h5   h6             Linux hosts: iperf3, wrk2, OSU, stress-ng, sshd
 ```
 
 ## Two networks
@@ -104,6 +104,10 @@ To stop: `make testbed-down`, `exit`, then `orb stop netbench` on the Mac. The i
 | `profiles/clean.sh` | All links 1 Gbit, no loss. Leaf oversubscription 3:2 |
 | `profiles/oversub.sh` | Uplinks 500 Mbit → 3:1 (`UPLINK_RATE=…` to change) |
 | `profiles/lossy.sh [loss%]` | `clean` plus random loss on every leaf–spine link end (default 1 %, end-to-end about twice that) |
+| `profiles/smallbuf.sh [latency]` | `clean` plus a shorter queue on the port towards h4, for incast (20ms ≈ 2.75 MB, 0.1ms ≈ 270 KB) |
+
+`testbed/bench.sh [reps]` repeats the validation conditions, the HTTP pair and the incast queue sweep (about 1 min per
+run, 11 runs per repetition); `testbed/bench-summary.py` turns the runs into `docs/results/repeats.csv`.
 
 Calibration: if CPU of the Docker host or a router limits iperf3 at 1 Gbit, lower the rate (`RATE=500mbit profiles/clean.sh`)
 so that the network, not CPU, is the bottleneck.

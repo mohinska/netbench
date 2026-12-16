@@ -29,6 +29,29 @@ and why some common tools are not used.
 | [netperf](https://github.com/HewlettPackard/netperf) | Overlaps with iperf3 (throughput) and with ping and OSU (request-response latency). One tool per job keeps the parsers and reports small. |
 | [sockperf](https://github.com/Mellanox/sockperf) | Same overlap as netperf: socket latency is covered by ping and OSU. |
 
+## Existing benchmarks and diagnosis systems
+
+The tools above only generate load. These are the existing ways to answer "is the network good enough, and is it to
+blame?". Every cell comes from the source in the first column; a source we could not read is not listed.
+
+| System | Question it answers | What it needs | What it does not tell |
+|---|---|---|---|
+| [MLPerf Training](https://arxiv.org/abs/1910.01500) | How long a whole system takes to train a model to a target quality (time to train) | A full training system; the report lists nodes, accelerators, storage and interconnect | One end-to-end number: the network is part of the system description, not a separate result |
+| [NCCL tests](https://github.com/NVIDIA/nccl-tests) | Are NCCL collectives correct, and how fast (bus bandwidth) | NVIDIA GPUs and CUDA | The README claims no way to say whether a slow result is the network or the host |
+| [perftest](https://github.com/linux-rdma/perftest) | Bandwidth and latency of RDMA operations between two hosts, for HW/SW tuning | RDMA devices (libibverbs) on a client and a server | "Not designed to emulate any real application traffic" (README §4) |
+| [Pingmesh](https://conferences.sigcomm.org/sigcomm/2015/pdf/papers/p139.pdf) (Microsoft, SIGCOMM 2015) | Is an application's latency problem caused by the network; where do drops and latency appear | An agent on **every** server, plus a controller and a data analysis pipeline | Latency and drop rate from probes; it does not generate the workload |
+| [007](https://www.usenix.org/system/files/conference/nsdi18/nsdi18-arzani.pdf) (Microsoft, NSDI 2018) | Which link dropped the packet of a given TCP flow | A host agent; traceroute answers from switches; no changes to the network | Packet drops only |
+| [NetBouncer](https://www.usenix.org/system/files/nsdi19-tan.pdf) (Microsoft, NSDI 2019) | Which device or link is failing, including gray failures | Probing agents on servers; switches that forward IP-in-IP | Non-transient packet loss only |
+
+**Why the question matters.** Pingmesh reports that about 50 % of problems that look like "network" problems in
+Microsoft's data centers are not caused by the network (§1).
+
+**Where netbench stands.** Benchmarks (MLPerf, NCCL tests, perftest) measure how fast something is. Diagnosis systems
+(Pingmesh, 007, NetBouncer) run in production and look for faults in the network. netbench is between them, and much
+smaller than either: it generates the traffic of a workload class, compares host metrics with an idle baseline and says
+which limit shows up: bandwidth, host CPU or network. It needs no switch access and no special hardware, and for the
+same reason it cannot locate a fault inside the network.
+
 ## Pitfalls
 
 - **iperf3 version:** check `iperf3 --version` ≥ 3.16. In older versions all streams share one core, so the

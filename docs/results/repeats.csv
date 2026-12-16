@@ -1,0 +1,104 @@
+condition,rep,step,verdict,gbit_s,rtt_p99_ms,retrans_s,cpu_p99_pct,http_p50_ms,http_p99_ms,http_p99_p50
+clean,1,01-streams-1,no bottleneck,0.3,0.187,0,13.4,,,
+cpu,1,01-streams-1,host cpu,0.3,1.56,0,100,,,
+delay,1,01-streams-1,network,0.3,27,0,7.9,,,
+loss,1,01-streams-1,network,0.307,2.38,41.5,10.7,,,
+bandwidth,1,01-streams-1,bandwidth,0.199,0.148,0.5,8.1,,,
+http-clean,1,01-streams-10-rps-500,no bottleneck,0.009,0.116,0,7.6,2,4.13,2.1
+http-clean,1,02-streams-10-rps-2000,no bottleneck,0.037,0.135,0,11.4,1.89,4.23,2.2
+http-clean,1,03-streams-10-rps-8000,no bottleneck,0.146,0.219,0,16.5,2.4,6.63,2.8
+http-loss,1,01-streams-10-rps-500,network,0.009,0.291,18.1,6.5,5.44,1110,204.0
+http-loss,1,02-streams-10-rps-2000,network,0.021,0.326,40.5,4.3,5260,7430,1.4
+http-loss,1,03-streams-10-rps-8000,network,0.02,0.183,40.4,6,10720,12980,1.2
+clean,2,01-streams-1,no bottleneck,0.3,0.114,0,5.6,,,
+cpu,2,01-streams-1,host cpu,0.3,0.137,0,100,,,
+delay,2,01-streams-1,network,0.3,26,0,8.2,,,
+loss,2,01-streams-1,network,0.228,4.12,32.6,7.3,,,
+bandwidth,2,01-streams-1,bandwidth,0.199,33.1,0.5,44.6,,,
+http-clean,2,01-streams-10-rps-500,no bottleneck,0.009,0.135,0,4.4,1.7,3.99,2.3
+http-clean,2,02-streams-10-rps-2000,no bottleneck,0.037,0.131,0,18.4,2.06,3.45,1.7
+http-clean,2,03-streams-10-rps-8000,no bottleneck,0.146,0.108,0,16.9,2.73,6.35,2.3
+http-loss,2,01-streams-10-rps-500,network,0.009,0.119,15.7,5.3,2.97,369.15,124.3
+http-loss,2,02-streams-10-rps-2000,network,0.021,0.191,39.6,6.4,5460,7450,1.4
+http-loss,2,03-streams-10-rps-8000,network,0.021,0.227,40.7,6.1,10260,12880,1.3
+clean,3,01-streams-1,no bottleneck,0.3,0.164,0.0,27.3,,,
+cpu,3,01-streams-1,host cpu,0.3,0.112,0,100,,,
+delay,3,01-streams-1,network,0.3,27.4,0,10,,,
+loss,3,01-streams-1,network,0.303,0.233,40.0,9.8,,,
+bandwidth,3,01-streams-1,bandwidth,0.199,31.5,0.5,34.9,,,
+http-clean,3,01-streams-10-rps-500,no bottleneck,0.009,0.113,0,7.6,2.08,35.68,17.2
+http-clean,3,02-streams-10-rps-2000,no bottleneck,0.037,0.121,0,11.5,2.01,4.44,2.2
+http-clean,3,03-streams-10-rps-8000,no bottleneck,0.146,0.126,0,20.7,2.75,6.39,2.3
+http-loss,3,01-streams-10-rps-500,network,0.009,0.114,16.6,8.1,3.19,546.3,171.3
+http-loss,3,02-streams-10-rps-2000,network,0.021,0.204,40.0,10,5340,7860,1.5
+http-loss,3,03-streams-10-rps-8000,network,0.022,0.234,40.6,6.5,10770,12790,1.2
+incast-20ms,3,01-streams-1-nodes-1,network,0.745,4.58,0.0,46.0,,,
+incast-20ms,3,02-streams-1-nodes-2,network,0.849,27.5,0.8,14.3,,,
+incast-20ms,3,03-streams-1-nodes-3,network,0.825,31.5,1.2,16,,,
+incast-20ms,3,04-streams-1-nodes-5,network,0.815,31.8,2.4,18.8,,,
+incast-2ms,3,01-streams-1-nodes-1,network,0.753,4.63,0.1,46.9,,,
+incast-2ms,3,02-streams-1-nodes-2,network,0.845,30.5,0.8,19.0,,,
+incast-2ms,3,03-streams-1-nodes-3,network,0.8,7.87,14.4,13.3,,,
+incast-2ms,3,04-streams-1-nodes-5,network,0.798,9.12,29.2,13.0,,,
+incast-0.5ms,3,01-streams-1-nodes-1,network,0.742,7.13,0,40,,,
+incast-0.5ms,3,02-streams-1-nodes-2,network,0.854,28.5,1.9,19.3,,,
+incast-0.5ms,3,03-streams-1-nodes-3,network,0.84,27.9,1.7,20,,,
+incast-0.5ms,3,04-streams-1-nodes-5,network,0.79,4.54,52.2,16.9,,,
+incast-0.1ms,3,01-streams-1-nodes-1,network,0.751,6.09,0,40.3,,,
+incast-0.1ms,3,02-streams-1-nodes-2,network,0.831,29.1,0.5,25.6,,,
+incast-0.1ms,3,03-streams-1-nodes-3,network,0.815,6.79,49.4,11.3,,,
+incast-0.1ms,3,04-streams-1-nodes-5,network,0.8,4.37,66.4,15.8,,,
+clean,4,01-streams-1,no bottleneck,0.3,0.132,0.2,4.9,,,
+cpu,4,01-streams-1,host cpu,0.3,0.111,0,100,,,
+delay,4,01-streams-1,network,0.3,27,0,11.8,,,
+loss,4,01-streams-1,network,0.302,1.49,39.8,6.3,,,
+bandwidth,4,01-streams-1,bandwidth,0.199,0.205,0.9,8.9,,,
+http-clean,4,01-streams-10-rps-500,no bottleneck,0.009,0.192,0,9.0,1.86,4.36,2.3
+http-clean,4,02-streams-10-rps-2000,no bottleneck,0.037,0.112,0,13.8,1.95,4.68,2.4
+http-clean,4,03-streams-10-rps-8000,no bottleneck,0.146,0.137,0,22.7,2.78,6.41,2.3
+http-loss,4,01-streams-10-rps-500,network,0.009,0.157,16.7,9.0,3.31,493.06,149.0
+http-loss,4,02-streams-10-rps-2000,network,0.021,0.19,40.2,8.7,4900,7030,1.4
+http-loss,4,03-streams-10-rps-8000,network,0.02,0.196,39.9,4.1,11040,13290,1.2
+incast-20ms,4,01-streams-1-nodes-1,network,0.751,5.69,0,46.0,,,
+incast-20ms,4,02-streams-1-nodes-2,network,0.862,30.2,0.7,13.3,,,
+incast-20ms,4,03-streams-1-nodes-3,network,0.815,66.9,1.4,14.3,,,
+incast-20ms,4,04-streams-1-nodes-5,network,0.822,30.3,2.4,18.9,,,
+incast-2ms,4,01-streams-1-nodes-1,network,0.751,5.72,0,45.2,,,
+incast-2ms,4,02-streams-1-nodes-2,network,0.849,7.01,8.5,12,,,
+incast-2ms,4,03-streams-1-nodes-3,network,0.82,8.15,15.4,12.5,,,
+incast-2ms,4,04-streams-1-nodes-5,network,0.803,8.6,31.5,15.1,,,
+incast-0.5ms,4,01-streams-1-nodes-1,network,0.755,7.02,0.1,42.1,,,
+incast-0.5ms,4,02-streams-1-nodes-2,network,0.845,33.5,0.8,16.3,,,
+incast-0.5ms,4,03-streams-1-nodes-3,network,0.807,4.49,38.5,16.2,,,
+incast-0.5ms,4,04-streams-1-nodes-5,network,0.784,6.2,56.5,13.5,,,
+incast-0.1ms,4,01-streams-1-nodes-1,network,0.742,6.94,0,48.4,,,
+incast-0.1ms,4,02-streams-1-nodes-2,network,0.828,34.7,6.7,13.8,,,
+incast-0.1ms,4,03-streams-1-nodes-3,network,0.815,27.5,24.6,12.6,,,
+incast-0.1ms,4,04-streams-1-nodes-5,network,0.807,4.96,65.6,12.6,,,
+clean,5,01-streams-1,no bottleneck,0.3,0.126,0,10.4,,,
+cpu,5,01-streams-1,host cpu,0.3,0.131,0.1,100,,,
+delay,5,01-streams-1,network,0.3,27.2,0,9.4,,,
+loss,5,01-streams-1,network,0.295,1.04,39.2,7.9,,,
+bandwidth,5,01-streams-1,bandwidth,0.198,0.126,0.5,39.3,,,
+http-clean,5,01-streams-10-rps-500,no bottleneck,0.009,0.171,0,7,1.79,4.11,2.3
+http-clean,5,02-streams-10-rps-2000,no bottleneck,0.037,0.129,0,9.9,2.15,4,1.9
+http-clean,5,03-streams-10-rps-8000,no bottleneck,0.146,0.102,0,22.3,2.85,6.39,2.2
+http-loss,5,01-streams-10-rps-500,network,0.009,0.134,15.8,4.1,4.75,467.71,98.5
+http-loss,5,02-streams-10-rps-2000,network,0.022,0.195,40.6,5.9,5140,7410,1.4
+http-loss,5,03-streams-10-rps-8000,network,0.021,0.2,38.5,6.1,10570,12940,1.2
+incast-20ms,5,01-streams-1-nodes-1,network,0.749,5.04,0,42.4,,,
+incast-20ms,5,02-streams-1-nodes-2,network,0.862,30.3,2.1,18.4,,,
+incast-20ms,5,03-streams-1-nodes-3,network,0.838,30.8,1.2,13.4,,,
+incast-20ms,5,04-streams-1-nodes-5,network,0.813,30.8,1.7,15.3,,,
+incast-2ms,5,01-streams-1-nodes-1,network,0.754,6.56,0,38.6,,,
+incast-2ms,5,02-streams-1-nodes-2,network,0.871,27.9,0.5,16.2,,,
+incast-2ms,5,03-streams-1-nodes-3,network,0.833,29.8,2.3,15.8,,,
+incast-2ms,5,04-streams-1-nodes-5,network,0.799,8.8,30.5,21.3,,,
+incast-0.5ms,5,01-streams-1-nodes-1,network,0.734,9.38,0.1,36.5,,,
+incast-0.5ms,5,02-streams-1-nodes-2,network,0.747,37.6,0.9,17.6,,,
+incast-0.5ms,5,03-streams-1-nodes-3,network,0.724,33.8,1.5,11.4,,,
+incast-0.5ms,5,04-streams-1-nodes-5,network,0.718,6.89,48.3,13.5,,,
+incast-0.1ms,5,01-streams-1-nodes-1,network,0.676,5.55,0.1,50,,,
+incast-0.1ms,5,02-streams-1-nodes-2,network,0.823,4.73,42.7,13.3,,,
+incast-0.1ms,5,03-streams-1-nodes-3,network,0.809,4.58,46.9,10.1,,,
+incast-0.1ms,5,04-streams-1-nodes-5,network,0.811,4.51,67.2,12.0,,,
