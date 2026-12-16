@@ -50,6 +50,7 @@ func TestParseInvalid(t *testing.T) {
 		{"zero streams", "streams: 1", "streams: 0", "steps[0].streams"},
 		{"zero duration", "duration: 10s", "duration: 0s", "duration"},
 		{"warmup too long", "warmup: 3s", "warmup: 10s", "warmup"},
+		{"shell in rate", "baseline_duration: 5s", "baseline_duration: 5s\nrate: 1M;reboot", "rate"},
 		{"no baseline", "baseline_duration: 5s", "baseline_duration: 0s", "baseline_duration"},
 	} {
 		t.Run(c.name, func(t *testing.T) {

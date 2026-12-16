@@ -10,6 +10,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"regexp"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -26,6 +27,9 @@ type Scenario struct {
 	Duration         time.Duration `yaml:"duration"`
 	Warmup           time.Duration `yaml:"warmup"`
 	BaselineDuration time.Duration `yaml:"baseline_duration"` // metrics with no load
+	// Rate caps each stream (iperf3 -b), e.g. "300M". Empty = as fast as the path allows.
+	// A capped run stays below link capacity, so a bandwidth-saturation queue does not mask other symptoms.
+	Rate string `yaml:"rate"`
 }
 
 // Host is reached over SSH on the mgmt network; load and probes use IP on the data network.
@@ -44,6 +48,8 @@ type Flow struct {
 type Step struct {
 	Streams int `yaml:"streams"`
 }
+
+var rateRE = regexp.MustCompile(`^[1-9][0-9]*[KMG]?$`)
 
 // generators known to the runner. ponytail: osu etc. are added with their runners (T13).
 var generators = map[string]bool{"iperf3": true}
@@ -134,6 +140,9 @@ func (s *Scenario) Validate() error {
 	}
 	if s.BaselineDuration <= 0 {
 		bad("baseline_duration: must be > 0")
+	}
+	if s.Rate != "" && !rateRE.MatchString(s.Rate) { // it ends up in a shell command on the host
+		bad("rate: %q must look like 300M (digits and K, M or G)", s.Rate)
 	}
 	return errors.Join(errs...)
 }

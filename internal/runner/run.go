@@ -106,6 +106,9 @@ func runFlow(ctx context.Context, ex Exec, sc *scenario.Scenario, k int, f scena
 
 	cmd := fmt.Sprintf("iperf3 -c %s -p %d -P %d -t %d -O %d -J",
 		to.IP, port, streams, int((sc.Duration-sc.Warmup)/time.Second), int(sc.Warmup/time.Second))
+	if sc.Rate != "" {
+		cmd += " -b " + sc.Rate
+	}
 	var out []byte
 	var err error
 	for try := 0; try < 10; try++ {

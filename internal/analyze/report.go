@@ -51,6 +51,8 @@ func report(r *scenario.Run, v Verdict) string {
 		for _, s := range v.Steps {
 			if s.Name == v.FromStep {
 				fmt.Fprintf(&b, "Symptom: %s.\n\n", s.Checks[0].Evidence)
+				fmt.Fprintf(&b, "Requirements this points at (docs/traffic-profiles.md): %s. A host sees only the symptom, not the cause inside the network.\n\n",
+					strings.Join(s.Checks[0].Requirements, ", "))
 			}
 		}
 	}

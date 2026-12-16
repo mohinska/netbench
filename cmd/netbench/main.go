@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"sort"
 	"syscall"
 	"text/tabwriter"
 	"time"
@@ -89,28 +88,10 @@ func runCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "netbench:", err)
 		return 1
 	}
-	r, err := scenario.LoadRun(dir)
-	if err != nil {
+	if err := analyzeDir(dir, stdout); err != nil {
 		fmt.Fprintln(stderr, "netbench:", err)
 		return 1
 	}
-	tw := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "step\tstreams\thost\tMbit/s\tretrans\tRTT ms")
-	for _, st := range r.Steps {
-		hosts := make([]string, 0, len(st.Tool))
-		for h := range st.Tool {
-			hosts = append(hosts, h)
-		}
-		sort.Strings(hosts)
-		for _, h := range hosts {
-			t, rtt := st.Tool[h], "-"
-			if t.LatMeanMs != nil {
-				rtt = fmt.Sprintf("%.2f", *t.LatMeanMs)
-			}
-			fmt.Fprintf(tw, "%s\t%d\t%s\t%.0f\t%d\t%s\n", st.Name, st.Streams, h, t.ThroughputBps/1e6, t.Retransmits, rtt)
-		}
-	}
-	tw.Flush()
 	return 0
 }
 
@@ -154,15 +135,23 @@ func analyzeCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "usage: netbench analyze <results/run-id>")
 		return 2
 	}
-	r, err := scenario.LoadRun(args[0])
-	if err != nil {
+	if err := analyzeDir(args[0], stdout); err != nil {
 		fmt.Fprintf(stderr, "netbench analyze: %v\n", err)
 		return 1
 	}
+	return 0
+}
+
+// analyzeDir loads a run, writes verdict.json, report.md and charts, and prints the table and the answer.
+// `run` and `analyze` share it, so a fresh run and a saved one give the same output.
+func analyzeDir(dir string, stdout io.Writer) error {
+	r, err := scenario.LoadRun(dir)
+	if err != nil {
+		return err
+	}
 	v := analyze.Analyze(r)
-	if err := analyze.Write(args[0], r, v); err != nil {
-		fmt.Fprintf(stderr, "netbench analyze: %v\n", err)
-		return 1
+	if err := analyze.Write(dir, r, v); err != nil {
+		return err
 	}
 	tw := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, "step\tstreams\tGbit/s\tRTT p99\tretrans/s\tCPU max\tverdict")
@@ -171,6 +160,6 @@ func analyzeCmd(args []string, stdout, stderr io.Writer) int {
 			s.Stats["rtt_ms"].P99, s.Stats["RetransSegs"].Mean, s.Stats["cpu_busy_pct_max"].P99, s.Verdict)
 	}
 	tw.Flush()
-	fmt.Fprintf(stdout, "\nRESULT  %s\nreport: %s\n", analyze.Summary(v), filepath.Join(args[0], "report.md"))
-	return 0
+	fmt.Fprintf(stdout, "\nRESULT  %s\nreport: %s\n", analyze.Summary(v), filepath.Join(dir, "report.md"))
+	return nil
 }
