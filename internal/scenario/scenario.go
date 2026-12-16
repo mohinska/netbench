@@ -35,6 +35,14 @@ type Scenario struct {
 	// Capacity is the bit rate of the narrowest link on the path, e.g. "1G" or "200M" under a tbf profile.
 	// The bandwidth rule compares throughput with it; empty = the rule is not checked.
 	Capacity string `yaml:"capacity"`
+	// Stress runs stress-ng on one host during every step, to load its CPU next to the generator.
+	Stress *Stress `yaml:"stress"`
+}
+
+// Stress is stress-ng --cpu CPU on Host for the length of a step.
+type Stress struct {
+	Host string `yaml:"host"`
+	CPU  int    `yaml:"cpu"`
 }
 
 // CapacityBps is Capacity in bit/s, 0 if unset.
@@ -168,6 +176,14 @@ func (s *Scenario) Validate() error {
 	}
 	if s.Rate != "" && !rateRE.MatchString(s.Rate) { // it ends up in a shell command on the host
 		bad("rate: %q must look like 300M (digits and K, M or G)", s.Rate)
+	}
+	if st := s.Stress; st != nil {
+		if _, ok := s.Hosts[st.Host]; !ok {
+			bad("stress.host: unknown host %q", st.Host)
+		}
+		if st.CPU <= 0 {
+			bad("stress.cpu: must be > 0")
+		}
 	}
 	if s.Capacity != "" && !rateRE.MatchString(s.Capacity) {
 		bad("capacity: %q must look like 1G (digits and K, M or G)", s.Capacity)

@@ -131,7 +131,7 @@ func Analyze(r *scenario.Run) Verdict {
 		switch {
 		case bw.Status == Fired:
 			st.Verdict = AnswerBandwidth
-		case cpu.Status == Fired:
+		case cpu.Status == Fired && scale.Status != NotFired: // a CPU that is busy while throughput still grows is not the limit yet
 			st.Verdict = AnswerCPU
 		case net.Status == Fired:
 			st.Verdict = AnswerNetwork
