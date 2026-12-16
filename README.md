@@ -225,7 +225,7 @@ The PoC is validated on controlled conditions with a known answer:
 
 ## Deliverables
 
-- [ ] **Network requirements (SLA):** what each workload class requires from the network, with sources (draft complete in [docs/traffic-profiles.md](docs/traffic-profiles.md); gaps marked `TODO`)
+- [x] **Network requirements (SLA):** what each workload class requires from the network, with sources ([docs/traffic-profiles.md](docs/traffic-profiles.md); where the sources give no number it says `TODO` with the reason)
 - [x] **Traffic profile taxonomy:** profile of each workload class, with sources
 - [x] **Tool comparison matrix:** tools, what they can and cannot do
 - [x] **Test scenario matrix:** reproducible scenarios with tools and metrics

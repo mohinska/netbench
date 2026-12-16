@@ -16,7 +16,6 @@ How to read the columns:
 ## 1. Requirements → tests
 
 Priorities are from the summary matrix in `traffic-profiles.md`. Only critical requirements and the ones a demo can touch are listed.
-Frontend and cloud-native rows are marked *for review (Maryna)*.
 
 ### AI/HPC backend
 
@@ -39,7 +38,7 @@ Frontend and cloud-native rows are marked *for review (Maryna)*.
 | Tail latency (important) | Time of a fixed-size transfer | Transfer time / ideal time (bytes ÷ line rate), target ≈ 1 | no | iperf3 reports throughput, not per-block time | — |
 | Bandwidth (important) | iperf3 throughput | Share of line rate with parallel flows | yes | — | `iperf3-streams.yaml` (run) |
 
-### Frontend / HTTP — *for review (Maryna)*
+### Frontend / HTTP
 
 | Requirement (priority) | Visible from a host | Scale-free test | Demo covers | Why / limit | Scenario |
 |---|---|---|---|---|---|
@@ -48,7 +47,7 @@ Frontend and cloud-native rows are marked *for review (Maryna)*.
 | Burst / incast (critical) | p99 under fan-in | p99 vs number of parallel clients | no | One wrk2 client; connections and request rate are stepped, but there is no multi-client fan-in | — |
 | Isolation (critical) | HTTP p99 with AI/HPC traffic on the same receiver | Isolation ratio of HTTP p99 | partly | p99 2.20 → 2.39 ms (ratio 0.92) next to an all-to-all; the queue grew but no workload lost throughput (see AI/HPC isolation) | `mixed-ai-frontend.yaml` + `mixed-ai-alone.yaml` + `mixed-frontend-alone.yaml` (run) |
 
-### Cloud-native — *for review (Maryna)*
+### Cloud-native
 
 Studied in theory (proposal). The demo covers none of it directly; wrk2 against a single service is only an approximation of one hop.
 Tail latency is critical [8]; base latency and isolation are important [9]; the other five rows (loss, bandwidth, incast, ECMP, link failure) are our assessment in the source document.
