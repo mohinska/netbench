@@ -129,7 +129,7 @@ metrics; it does not try to cover every requirement above.
 | # | Stage | What happens |
 |:-:|---|---|
 | 1 | Scenario | Load the YAML scenario, validate it |
-| 2 | Preflight | SSH to every host, check that the tools exist, copy the `netbench` binary |
+| 2 | Preflight | SSH to every host, check that the tools exist, copy the `netbench` binary (**not implemented**: `make testbed-push` copies the binary, a missing tool is an SSH error) |
 | 3 | Baseline | Agents record metrics with no load, plus one minimal (1-flow) generator run |
 | 4 | Load steps | Step up flows and nodes; agents sample every second; `tc` limits applied if the scenario sets them |
 | 5 | Collect | `scp` generator output and host metrics into `results/<run-id>/` |
@@ -155,8 +155,13 @@ RTT and loss (`ping`).
 | TCP retransmits grow | Packet loss or delivery problems |
 | More flows do not add throughput | Network or host limit (decided by the rows above) |
 
-Thresholds are relative to the baseline and live in one table in `internal/analyze`; they are tuned on
-the validation runs.
+In one step the first rule that fires gives the verdict, in the order bandwidth, host CPU, network, scaling: a saturated
+link explains its own queue, and a busy CPU is counted only while throughput does not grow (MPI busy-polls, so OSU steps
+ignore CPU). The bandwidth rule needs `capacity` in the scenario. A constant fault such as netem delay sits in the run's own
+baseline; `netbench analyze --baseline <clean run>` takes the baseline from a clean run.
+
+Thresholds are relative to the baseline and live in one table in `internal/analyze`. They are starting values, not tuned:
+[docs/results/validation.md](docs/results/validation.md) documents how much a clean run moves.
 
 ### Report
 
@@ -168,7 +173,8 @@ Every verdict shows the numbers it is based on, compared with the baseline. Rule
 |---|---|---|
 | `netbench run <scenario.yaml>` | Controller | Stages 1–7 |
 | `netbench agent` | Each host | Metric collection (started by `run`) |
-| `netbench analyze <results/run-id>` | Anywhere | Stages 6–7 on saved results |
+| `netbench analyze [--baseline <run>] <results/run-id>` | Anywhere | Stages 6–7 on saved results |
+| `netbench compare <alone-dir>... <together-dir>` | Anywhere | Isolation ratio of each workload alone vs in a mixed run |
 
 ## Test environment and validation
 
@@ -197,12 +203,12 @@ The PoC is validated on controlled conditions with a known answer:
 ## Deliverables
 
 - [ ] **Network requirements (SLA):** what each workload class requires from the network, with sources (draft complete in [docs/traffic-profiles.md](docs/traffic-profiles.md); gaps marked `TODO`)
-- [ ] **Traffic profile taxonomy:** profile of each workload class, with sources
-- [ ] **Tool comparison matrix:** tools, what they can and cannot do
-- [ ] **Test scenario matrix:** reproducible scenarios with tools and metrics
-- [ ] **PoC utility (demo):** runs tests, collects metrics, detects signs of network bottlenecks
-- [ ] **Experimental reports:** single and mixed scenarios, PoC validation
-- [ ] **Recommendations:** prioritized list of tests for evaluating data center networks
+- [x] **Traffic profile taxonomy:** profile of each workload class, with sources
+- [x] **Tool comparison matrix:** tools, what they can and cannot do
+- [x] **Test scenario matrix:** reproducible scenarios with tools and metrics
+- [x] **PoC utility (demo):** runs tests, collects metrics, detects signs of network bottlenecks
+- [x] **Experimental reports:** single and mixed scenarios, PoC validation
+- [x] **Recommendations:** prioritized list of tests for evaluating data center networks
 
 ## Limitations
 
@@ -255,5 +261,8 @@ results/              # measurement output (gitignored)
 | [docs/traffic-profiles.md](docs/traffic-profiles.md) | Network requirements (SLA) and traffic profiles of the four workload classes, with sources |
 | [docs/tools.md](docs/tools.md) | Tool comparison: what each tool reproduces and measures, limitations, rejected tools |
 | [docs/test-matrix.md](docs/test-matrix.md) | Each requirement → how the demo can check it, or why it cannot |
+| [docs/results/validation.md](docs/results/validation.md) | PoC validation: expected vs measured verdicts, spread of a clean run |
+| [docs/results/experiments.md](docs/results/experiments.md) | Experiments: single and mixed runs, what they confirmed and what they did not |
+| [docs/recommendations.md](docs/recommendations.md) | Which requirements to check first and how, facts vs assumptions |
 | [tasks/plan.md](tasks/plan.md) | Implementation plan: architecture, phases, risks |
 | [tasks/todo.md](tasks/todo.md) | Task list with acceptance criteria |
