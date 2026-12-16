@@ -51,7 +51,7 @@ Frontend and cloud-native rows are marked *for review (Maryna)*.
 ### Cloud-native — *for review (Maryna)*
 
 Studied in theory (proposal). The demo covers none of it directly; wrk2 against a single service is only an approximation of one hop.
-Tail latency and isolation are critical; the other requirements are `TODO` in the source document.
+Tail latency is critical [8]; base latency and isolation are important [9]; the other five rows (loss, bandwidth, incast, ECMP, link failure) are our assessment in the source document.
 
 ## 2. Scenarios of the proposal → requirements
 

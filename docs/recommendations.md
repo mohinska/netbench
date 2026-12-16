@@ -37,7 +37,7 @@ Priority is from the summary matrix of `traffic-profiles.md` (critical = a viola
 
 ### Cloud-native (goal: end-to-end request tail)
 
-Tail latency and isolation are critical [8][9]; the other requirements are `TODO` in `traffic-profiles.md` (no source read).
+Tail latency is critical [8]; base latency and isolation are important [9]; the other five rows (loss, bandwidth, incast, ECMP, link failure) are our assessment *(assumption)*.
 No demo run: the class is studied in theory. *Assumption:* what holds for frontend loss and queueing applies per hop.
 
 ## 2. What to do when evaluating a network
