@@ -38,42 +38,42 @@ topology:
         - sysctl -w net.ipv4.fib_multipath_hash_policy=1
     h1:
       image: netbench-host
-      binds: [.ssh/id_ed25519.pub:/root/.ssh/authorized_keys:ro]
+      binds: [.ssh/id_ed25519.pub:/root/.ssh/authorized_keys:ro, .ssh/id_ed25519:/root/.ssh/id_ed25519:ro]
       exec:
         - ip link set eth1 up
         - ip addr add 10.0.1.2/24 dev eth1
         - ip route add 10.0.0.0/16 via 10.0.1.1
     h2:
       image: netbench-host
-      binds: [.ssh/id_ed25519.pub:/root/.ssh/authorized_keys:ro]
+      binds: [.ssh/id_ed25519.pub:/root/.ssh/authorized_keys:ro, .ssh/id_ed25519:/root/.ssh/id_ed25519:ro]
       exec:
         - ip link set eth1 up
         - ip addr add 10.0.2.2/24 dev eth1
         - ip route add 10.0.0.0/16 via 10.0.2.1
     h3:
       image: netbench-host
-      binds: [.ssh/id_ed25519.pub:/root/.ssh/authorized_keys:ro]
+      binds: [.ssh/id_ed25519.pub:/root/.ssh/authorized_keys:ro, .ssh/id_ed25519:/root/.ssh/id_ed25519:ro]
       exec:
         - ip link set eth1 up
         - ip addr add 10.0.3.2/24 dev eth1
         - ip route add 10.0.0.0/16 via 10.0.3.1
     h4:
       image: netbench-host
-      binds: [.ssh/id_ed25519.pub:/root/.ssh/authorized_keys:ro]
+      binds: [.ssh/id_ed25519.pub:/root/.ssh/authorized_keys:ro, .ssh/id_ed25519:/root/.ssh/id_ed25519:ro]
       exec:
         - ip link set eth1 up
         - ip addr add 10.0.4.2/24 dev eth1
         - ip route add 10.0.0.0/16 via 10.0.4.1
     h5:
       image: netbench-host
-      binds: [.ssh/id_ed25519.pub:/root/.ssh/authorized_keys:ro]
+      binds: [.ssh/id_ed25519.pub:/root/.ssh/authorized_keys:ro, .ssh/id_ed25519:/root/.ssh/id_ed25519:ro]
       exec:
         - ip link set eth1 up
         - ip addr add 10.0.5.2/24 dev eth1
         - ip route add 10.0.0.0/16 via 10.0.5.1
     h6:
       image: netbench-host
-      binds: [.ssh/id_ed25519.pub:/root/.ssh/authorized_keys:ro]
+      binds: [.ssh/id_ed25519.pub:/root/.ssh/authorized_keys:ro, .ssh/id_ed25519:/root/.ssh/id_ed25519:ro]
       exec:
         - ip link set eth1 up
         - ip addr add 10.0.6.2/24 dev eth1
