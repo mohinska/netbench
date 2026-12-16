@@ -6,8 +6,9 @@ of the project: the test scenario matrix and the experiments are built from them
 demonstrates how some of them can be checked from host metrics.
 
 Status: the structure of the requirements part is agreed and all four classes are filled from the sources
-(first-hand reading, 2026-12). Cloud-native has the most gaps (marked `TODO`): its profile source [10] was not
-re-read, so no requirement relies on it. A number without a stated threshold in the source is left as `TODO` or
+(first-hand reading, 2026-12). Cloud-native is the weakest part: for bandwidth, incast, ECMP and link failure
+no source read measures microservices directly, so those rows give neighbouring facts and our assessment
+*(assumption)*. A number without a stated threshold in the source is left as `TODO` or
 marked as our reading, not guessed. The profile part is literature-based. Measured profiles from our testbed are
 added after the experiments (T15): see "What the testbed showed" before the sources.
 
@@ -19,14 +20,14 @@ Priority: **critical** = a violation breaks the workload's goal; **important** =
 | Requirement | AI/HPC backend | Frontend / HTTP | Distributed storage | Cloud-native |
 |---|---|---|---|---|
 | Goal | Iteration completion time | p99 request latency | Goodput, no throughput collapse | End-to-end request tail |
-| Bandwidth | **critical** | — | important | TODO |
+| Bandwidth | **critical** | — | important | — *(assumption)* |
 | Base latency | important | important | important | important |
 | Tail latency and jitter | **critical** | **critical** | important | **critical** |
 | Loss and reordering | **critical** | **critical** | **critical** (synchronized reads) | important |
-| Burst / incast tolerance | **critical** | **critical** | **critical** | TODO |
-| Path balance (ECMP) | **critical** | — | important | TODO |
+| Burst / incast tolerance | **critical** | **critical** | **critical** | important *(assumption)* |
+| Path balance (ECMP) | **critical** | — | important | — *(assumption)* |
 | Isolation from other traffic | important | **critical** | important | important |
-| Behaviour on link failure | **critical** | TODO | important | TODO |
+| Behaviour on link failure | **critical** | important *(assumption)* | important | important *(assumption)* |
 
 ## Method
 
@@ -98,8 +99,8 @@ bytes are in the largest 10 % of flows, and traffic from a rack is ON/OFF with h
 | Flow count | Few (low entropy) [4][5] | Many: 100s of peers at once [2] | Few, large *(assumption)* | Many *(assumption)* |
 | Distribution | Concentrated, uneven over ECMP paths [4][5] | Uniform, load-balanced [2] | Concentrated in the storage cluster [2] | Hotspots [10] |
 | Time | Periodic, on-off bursts at ms scale [4][5] | Continuous, no on-off [2] | Bursty *(assumption)* | Bursty *(assumption)* |
-| Transfer size | Long: 128–512 KB per NIC message [4] | Short: 2–20 KB queries [3] | Long: 1–100 MB background flows [3] | Short *(assumption)* |
-| Synchronization | Synchronized every iteration [4] | Async across users, synchronized within a query [3] | Synchronized striped reads [6] | Synchronous call chains *(assumption)* |
+| Transfer size | Long: 128–512 KB per NIC message [4] | Short: 2–20 KB queries [3] | Long: 1–100 MB background flows [3] | Short RPCs, heavy tail [17] |
+| Synchronization | Synchronized every iteration [4] | Async across users, synchronized within a query [3] | Synchronized striped reads [6] | Mostly RPC (76 %), 23 % asynchronous via message queues [10] |
 | Bandwidth | Near line-rate in bursts [4][5] | Low per server [2] | High [7] | Low–moderate *(assumption)* |
 | Latency | Sensitive: step waits for the slowest transfer [4] | Sensitive, tail latency [3][8] | Throughput-oriented [3] | Sensitive, tail amplified by fan-out [8][9] |
 | Loss | Sensitive: lossless fabric [4] | Sensitive: timeouts on short flows [3] | Tolerant in bulk, collapses under incast [6] | Sensitive *(assumption)* |
@@ -191,7 +192,7 @@ covers the North-South request/response part; the fan-out to caches behind the w
 | Burst / incast tolerance | Absorb a fan-in of tens of workers answering together. Production case: 43 workers × 2 KB = 86 KB (≈ 1 ms at 1 Gbit/s) still caused loss because long flows occupied the queue | critical | Partition/aggregate synchronizes the responses. All but one arrived within 12.4 ms; the lost one came back after RTO_min (300 ms). Developers capped responses at 2 KB and jittered requests over a 10 ms window to avoid timeouts; switching the jitter off cut the 95th percentile 10× but doubled the 99.9th | [3] §2.3.2. Fact |
 | Path balance (ECMP) | Not a binding requirement: many small flows spread evenly; heavy hitters are not much larger than the median flow | — | Hash-based balancing works with high flow entropy; the contrast with AI/HPC is the point | [2] §5. Fact |
 | Isolation | Short query flows must not queue behind background bulk flows. Scale-free: p99 inflation of the HTTP workload when bulk traffic shares the path, measured in the mixed-workload experiments | critical | Queue buildup from large flows is the second delay source after incast and needs no packet loss; the switch buffer is shared between both kinds of flow | [3] §2.3. Fact; threshold TODO |
-| Link failure | TODO: not covered by the sources read | TODO | TODO | TODO |
+| Link failure | Redundant paths must actually carry the traffic when a link fails: over a year in Microsoft data centers, redundancy reduced the median impact of failures by up to 40 % (*at source's scale*, 1:1 redundant tree, not leaf-spine). Load balancers failed most often (about 1 in 5 in a year), top-of-rack switches under 5 %; these counts include planned maintenance, and the authors say they should not be read as application impact | important *(assumption)* | A lost packet on a short flow means a timeout [3], so a failover that drops or blackholes traffic lands directly in p99 | [18] §1, §4.3, §5.1, §6. Fact (general data center); priority is our assessment |
 
 ## Distributed storage
 
@@ -254,13 +255,13 @@ becomes a call graph across services [10].
 | Flow count | Many: one request touches many services | *assumption* |
 | Distribution | Hotspots: many microservices are hot-spots in production traces | [10] |
 | Time | Bursty, following user load | *assumption* |
-| Transfer size | Short RPC messages | *assumption* |
-| Synchronization | Synchronous chains: a caller waits for its callees | *assumption* |
+| Transfer size | Short RPC messages, heavy tail: half of methods have a median request under 1530 B and response under 315 B; P99 196 KB and 563 KB | [17] §2.5 |
+| Synchronization | Mixed: 76 % of calls between stateless microservices are RPC, 23 % go through message queues (asynchronous), 1 % IPC. That an RPC caller waits for its callee is our assumption | [10] §2 |
 | Bandwidth | Low to moderate per service | *assumption* |
 | Latency | Latency-sensitive: fan-out magnifies component tail latency, and one slow dependency degrades end-to-end tail | [8][9] |
 | Loss | Loss-sensitive: a timeout on one RPC adds to the request tail | *assumption* |
 
-**Depends on:** call graph depth and width [10]; number of services and their placement *(assumption)*; RPC
+**Depends on:** call graph depth and width (mean depth 4.27, more than 4 % of graphs deeper than 10) [10]; number of services and their placement *(assumption)*; RPC
 framework and message size *(assumption)*; request rate.
 
 **In this project:** studied in theory only. wrk2 approximates the ingress HTTP part.
@@ -269,14 +270,14 @@ framework and message size *(assumption)*; request rate.
 
 | Requirement | Target | Priority | Mechanism → consequence | Source / status |
 |---|---|---|---|---|
-| Bandwidth | TODO: no source states per-service bandwidth | TODO | The measured cost of the network in microservices is processing time, not bandwidth | TODO |
+| Bandwidth | No numeric target: no source read states per-service bandwidth (TODO). Message sizes are known: half of RPC methods have a median request under 1530 B and response under 315 B, while P99 reaches 196 KB and 563 KB (*at source's scale*) | — *(assumption)* | Typical calls fit in a few packets, and the measured cost of the network in microservices is processing time [9]. The risk is the tail of sizes: a small RPC queued behind a large one waits for it | [17] §2.5; [9] §1. Fact (sizes); priority is our assessment |
 | Base latency | Low, stable per-hop latency: every call in the graph pays it. In DeathStarBench, network processing took 36.3 % of the Social Network's execution time (3.8 ms end to end) against 13.6 % for a monolithic MongoDB (0.38 ms) | important | Microservices spend much more time sending and processing RPCs, so base latency multiplies along the call chain. Offloading RPC processing to an FPGA improved network performance 10–60× | [9] §1, Fig. 3. Fact (benchmark, at source's scale) |
 | Tail latency and jitter | Per-hop p99 much tighter than the end-to-end target. Responses within 100 ms feel fluid to users | critical | Variability of each component is magnified at the service level: with 10 ms typical and 1 s p99 servers, 100 parallel calls make 63 % of requests exceed 1 s; at 1 slow in 10,000 and 2,000 servers, almost 1 in 5 do. In a real Google service p99 of one request was 10 ms but 140 ms for all. Queueing in switches amplifies it | [8] pp. 74–77. Fact |
 | Loss and reordering | No retransmission timeout on an RPC (assumption: sources measure this on partition/aggregate traffic, not on microservice RPCs) | important | A 200–300 ms timeout on one call adds directly to the request tail and is amplified by fan-out and call depth *(our inference from [3] and [8])* | [3], [8]. Assumption |
-| Burst / incast tolerance | TODO: not covered by the sources read | TODO | TODO | TODO |
-| Path balance (ECMP) | TODO: not covered by the sources read | TODO | TODO | TODO |
+| Burst / incast tolerance | Absorb the replies to one service's parallel calls arriving together. Call graphs branch like a tree, and more than 10 % contain over 40 unique microservices; no source read gives a fan-in degree or measures incast between microservices: numeric target TODO | important *(assumption)* | The same many-to-one pattern as partition/aggregate, where synchronized replies overflow the switch queue [3] | [10] §1, §3.1 (graph shape, fact); [3] §2.3.2; applying it to RPCs is our inference |
+| Path balance (ECMP) | Not a binding requirement, as for frontend: many small flows spread evenly | — *(assumption)* | Load is uneven across *services* (more than 5 % of microservices handle 95 % of invocations [10]), which is placement and load balancing, not ECMP hashing. Open point: RPCs multiplexed on a few long-lived connections would give ECMP little to spread; no source read measures this | [10] §3.1; [2] §5. Assumption |
 | Isolation | A slow or congested dependency must not spread. Scale-free: p99 inflation of an RPC chain under cross traffic, measured in the mixed-workload experiments | important | In the Social Network benchmark, mismanaging a single dependency raised tail latency 10.4× and needed a long time to recover. This is a software dependency effect; the same amplification applies to network-induced delay *(our inference)* | [9] §1. Fact (software); inference for network |
-| Link failure | TODO: not covered by the sources read | TODO | TODO | TODO |
+| Link failure | Redundant paths must actually carry the traffic when a link fails. In Microsoft data centers over a year, redundancy reduced the median impact of failures by up to 40 %: in the median a redundancy group carried 93 % of its pre-failure traffic, a single failed link 65 % (*at source's scale*, 1:1 redundant tree, not leaf-spine) | important *(assumption)* | Failures lose many small packets (keep-alives, ACKs); a lost RPC packet costs a timeout that adds to the request tail | [18] §1, §5.1. Fact (general data center, not microservice-specific); priority is our assessment |
 
 ## What the testbed showed
 
@@ -294,7 +295,7 @@ could confirm.
 | Tail latency of a collective, ECMP, link failure | **Not measured:** OSU prints an average; no per-link counters or failure profile |
 
 Gaps that remain in the sources: no numeric SLA for tail latency, base latency (AI/HPC), isolation or storage block reads,
-and the cloud-native `TODO` rows. [Recommendations](recommendations.md) puts the requirements in order with the tests.
+and no cloud-native source that measures incast, ECMP or link failure for microservices. [Recommendations](recommendations.md) puts the requirements in order with the tests.
 
 ## Sources
 
@@ -323,6 +324,7 @@ and the cloud-native `TODO` rows. [Recommendations](recommendations.md) puts the
    for Cloud & Edge Systems* (DeathStarBench). ASPLOS 2019.
    [PDF](https://www.csl.cornell.edu/~delimitrou/papers/2019.asplos.microservices.pdf)
 10. S. Luo et al. *Characterizing Microservice Dependency and Performance: Alibaba Trace Analysis.* SoCC 2021.
+    [PDF](https://repository.um.edu.mo/bitstream/10692/110083/1/2021_Characterizing%20microservice.pdf)
 11. J. Araujo et al. (OpenAI, Microsoft, AMD, Broadcom and others). *Resilient AI Supercomputer Networking using MRC and SRv6.*
     arXiv:2605.04333, May 2026 (**preprint**, not peer reviewed). [PDF](https://arxiv.org/pdf/2605.04333)
 12. A. Patke et al. *Delay Sensitivity-driven Congestion Mitigation for HPC Systems.* ICS 2021.
@@ -335,3 +337,7 @@ and the cloud-native `TODO` rows. [Recommendations](recommendations.md) puts the
     arXiv:2310.06993v2, May 2025 (preprint). [PDF](https://arxiv.org/pdf/2310.06993)
 16. L. Piarulli et al. *Characterizing the Impact of Congestion in Modern HPC Interconnects.* arXiv:2604.11432, April 2026
     (**preprint**). [PDF](https://arxiv.org/pdf/2604.11432)
+17. K. Seemakhupt et al. *A Cloud-Scale Characterization of Remote Procedure Calls.* SOSP 2023.
+    [PDF](https://foci.uw.edu/papers/sosp23-rpc.pdf)
+18. P. Gill, N. Jain, N. Nagappan. *Understanding Network Failures in Data Centers: Measurement, Analysis, and
+    Implications.* SIGCOMM 2011. [PDF](https://www.microsoft.com/en-us/research/wp-content/uploads/2017/01/sigcomm11netwiser.pdf)
