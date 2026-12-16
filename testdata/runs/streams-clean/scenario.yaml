@@ -1,0 +1,21 @@
+# Parallel TCP streams on one flow h1 -> h4 across the spine: does throughput still grow with more streams?
+# Needs a link capacity limit to show anything (clean 1 Gbit/s is already full with 1 stream).
+name: iperf3-streams
+generator: iperf3
+
+hosts:
+  h1: {ssh: clab-netbench-h1, ip: 10.0.1.2}
+  h4: {ssh: clab-netbench-h4, ip: 10.0.4.2}
+
+flows:
+  - {from: h1, to: h4}
+
+steps:
+  - {streams: 1}
+  - {streams: 2}
+  - {streams: 4}
+  - {streams: 8}
+
+duration: 12s
+warmup: 3s
+baseline_duration: 8s

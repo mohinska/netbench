@@ -74,9 +74,13 @@ func checkWholeSeconds(sc *scenario.Scenario) error {
 func runStep(ctx context.Context, ex Exec, sc *scenario.Scenario, step string, st scenario.Step, runDir string) error {
 	sctx, cancel := context.WithTimeout(ctx, sc.Duration+20*time.Second)
 	defer cancel()
-	errs := make([]error, len(sc.Flows))
+	flows := sc.Flows
+	if st.Nodes > 0 {
+		flows = flows[:st.Nodes]
+	}
+	errs := make([]error, len(flows))
 	var wg sync.WaitGroup
-	for k, f := range sc.Flows {
+	for k, f := range flows {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()

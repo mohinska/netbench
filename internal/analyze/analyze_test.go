@@ -138,3 +138,23 @@ func TestWrite(t *testing.T) {
 		}
 	}
 }
+
+// Real run of scenarios/iperf3-incast.yaml on the clean profile: steps are named by fan-in and the report draws throughput by step.
+func TestIncastRunHasNodesAndStepChart(t *testing.T) {
+	r := load(t, "incast-clean")
+	v := Analyze(r)
+	var nodes []int
+	for _, s := range v.Steps {
+		nodes = append(nodes, s.Nodes)
+	}
+	if !slices.Equal(nodes, []int{1, 2, 3, 5}) {
+		t.Fatalf("nodes per step %v, want [1 2 3 5]", nodes)
+	}
+	out := t.TempDir()
+	if err := Write(out, r, v); err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Stat(filepath.Join(out, "charts", stepsChart+".png")); err != nil || fi.Size() == 0 {
+		t.Errorf("throughput chart: %v", err)
+	}
+}
