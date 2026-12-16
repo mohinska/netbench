@@ -153,16 +153,17 @@ metrics; it does not try to cover every requirement above.
 |:-:|---|---|
 | 1 | Scenario | Load the YAML scenario, validate it |
 | 2 | Preflight | SSH to every host, check that the tools exist, copy the `netbench` binary (**not implemented**: `make testbed-push` copies the binary, a missing tool is an SSH error) |
-| 3 | Baseline | Agents record metrics with no load, plus one minimal (1-flow) generator run |
+| 3 | Baseline | Agents record metrics with no load (no generator runs) |
 | 4 | Load steps | Step up flows and nodes; agents sample every second; `tc` limits applied if the scenario sets them |
-| 5 | Collect | `scp` generator output and host metrics into `results/<run-id>/` |
+| 5 | Collect | Fetch generator output and host metrics over SSH into `results/<run-id>/` |
 | 6 | **Analyze** | Deltas against the baseline → rules below → verdict per step and the step where the bottleneck starts |
 | 7 | Report | Terminal summary, `verdict.json`, `report.md` with PNG charts |
 
 ### Host metrics
 
-CPU (`mpstat`), sockets (`ss`), TCP/IP counters (`nstat`), interface counters (`ip -s link`),
-RTT and loss (`ping`).
+The agent reads the kernel's counters directly: CPU (`/proc/stat`), TCP/IP (`/proc/net/snmp`, `netstat`, `softnet_stat`),
+interfaces (`/sys/class/net/*/statistics`), cgroup CPU, and RTT and loss from `ping`. The controller also records the CPU
+of the Docker host and of the lab containers. Socket statistics (`ss`) are not collected yet.
 
 ### Rules
 
@@ -218,7 +219,7 @@ The PoC is validated on controlled conditions with a known answer:
 
 | Experiment | Tools | Expected verdict |
 |---|---|---|
-| CPU saturation | stress-ng + mpstat | Host CPU |
+| CPU saturation | stress-ng + `/proc/stat` | Host CPU |
 | Bandwidth limit | tc tbf / htb + iperf3 | Bandwidth saturation |
 | Network delay | tc netem + ping | RTT growth |
 | Packet loss | tc netem + ping + iperf3 | Loss / retransmits |
@@ -258,7 +259,7 @@ host softirq ≈ 25 % at ~1 Gbit).
 | Language | Go, one binary `netbench` (Linux only) |
 | Platform | Linux; on macOS the utility and topology run in a Linux VM (OrbStack / Docker Desktop) |
 | Build and test | `make build` · `make test` |
-| Libraries | Go stdlib · `gopkg.in/yaml.v3` · `gonum` (statistics, `gonum/plot` charts) · system `ssh` / `scp` |
+| Libraries | Go stdlib · `gopkg.in/yaml.v3` · `gonum` (statistics, `gonum/plot` charts) · system `ssh` |
 
 ## Project structure
 
@@ -266,7 +267,7 @@ host softirq ≈ 25 % at ~1 Gbit).
 cmd/netbench/         # entry point: netbench run | agent | analyze
 internal/scenario/    # scenario YAML and results/ data contract
 internal/runner/      # scenario runner (iperf3, ping, OSU, wrk2, stress-ng), stepping flows and nodes
-internal/collect/     # metric collection: mpstat, ss, nstat, ip -s link, ping
+internal/collect/     # metric collection: /proc and /sys counters, ping
 internal/analyze/     # baseline comparison, rules, verdict, report
 scenarios/            # YAML scenarios from the test matrix
 testbed/              # containerlab topology, tc profiles, host images
