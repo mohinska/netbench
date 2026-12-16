@@ -254,5 +254,6 @@ results/              # measurement output (gitignored)
 | [docs/proposal.md](docs/proposal.md) | Project proposal (UA) |
 | [docs/traffic-profiles.md](docs/traffic-profiles.md) | Network requirements (SLA) and traffic profiles of the four workload classes, with sources |
 | [docs/tools.md](docs/tools.md) | Tool comparison: what each tool reproduces and measures, limitations, rejected tools |
+| [docs/test-matrix.md](docs/test-matrix.md) | Each requirement → how the demo can check it, or why it cannot |
 | [tasks/plan.md](tasks/plan.md) | Implementation plan: architecture, phases, risks |
 | [tasks/todo.md](tasks/todo.md) | Task list with acceptance criteria |
