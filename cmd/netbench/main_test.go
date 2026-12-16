@@ -48,3 +48,20 @@ func TestAnalyzeCmd(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestAnalyzeBaselineFlag(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, os.DirFS("../../testdata/runs/demo-delay")); err != nil {
+		t.Fatal(err)
+	}
+	var out, errb bytes.Buffer
+	if code := run([]string{"analyze", "--baseline", "../../testdata/runs/demo-clean", dir}, &out, &errb); code != 0 {
+		t.Fatalf("exit %d: %s", code, errb.String())
+	}
+	if !strings.Contains(out.String(), "network is the bottleneck") {
+		t.Errorf("output lacks the network verdict:\n%s", out.String())
+	}
+	if code := run([]string{"analyze", "--baseline", "no-such-dir", dir}, &out, &errb); code != 1 {
+		t.Errorf("missing baseline run: exit %d, want 1", code)
+	}
+}
