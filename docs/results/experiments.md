@@ -1,69 +1,69 @@
-# Experiments (T15)
+# Експерименти (T15)
 
-Scenarios of [test-matrix.md](../test-matrix.md), single and mixed, on the containerlab testbed (2 spine, 2 leaf,
-6 hosts, 1 Gbit/s links). The first runs (one per scenario, Linux) are kept as fixtures in `testdata/runs/<run>`; the
-repeats (macOS, OrbStack VM) are in [repeats.csv](repeats.csv). The three manual checks of §4 were typed by hand and
-are **not stored**. Absolute numbers belong to the machine; only ratios carry over.
+Сценарії з [test-matrix.md](../test-matrix.md), одиночні та mixed, на testbed із containerlab (2 spine, 2 leaf,
+6 хостів, лінки 1 Gbit/s). Перші прогони (по одному на сценарій, Linux) збережені як fixtures у `testdata/runs/<run>`;
+повтори (macOS, VM OrbStack) — у [repeats.csv](repeats.csv). Три ручні перевірки з §4 набирались руками і
+**не збережені**. Абсолютні числа належать машині; переносяться лише відношення.
 
-## 1. Results at a glance
+## 1. Результати одним поглядом
 
-| Claim | How checked | N | Result | Conclusion |
+| Твердження | Як перевіряли | N | Результат | Висновок |
 |---|---|---|---|---|
-| Loss breaks the request tail (frontend) | `http-tail`, clean against `lossy.sh 1`, 500 req/s | 1 Linux + 5 macOS | p99/p50 1.8 → 318; repeats: median 2.3 → 149 | **Confirmed** on two machines: one lost packet costs a retransmission timeout [3] |
-| A host sees loss as retransmits | `demo-loss` + `lossy.sh 1` | 1 + 5 | 0 → 39/s; repeats 40/s | **Confirmed.** RTT is not a reliable loss signal |
-| A saturated link is recognised | `bandwidth-limit` (200 Mbit/s), `iperf3-streams` | 1 + 5, 1 | 99 % of capacity | **Confirmed** where the path delivers its capacity; missed at 1 Gbit/s on the macOS VM ([validation](validation.md#repeats)) |
-| A constant delay needs a clean baseline | `delay.sh 5` | 1 + 5 | own baseline: no bottleneck (1 run); clean baseline: network (6 of 6) | **Confirmed** |
-| A busy CPU is detected | `cpu-saturation` | 1 + 5 | busiest core 100 % | Symptom detected; `stress-ng` does not actually limit throughput here |
-| Incast collapses goodput on a small buffer | `iperf3-incast`, queue 2.75 MB → 270 KB | 3 per queue size | total stays about 0.8 Gbit/s; retransmits grow | **Not reproduced** with up to 5 senders of bulk TCP |
-| Isolation between workloads | `mixed-*`, `netbench compare` | 1 | ratios mostly near 1 (§3) | **Inconclusive** (§4) |
-| Tail of a collective, ECMP, link failure | — | 0 | — | **Not measured:** OSU prints an average; no per-link counters or failure profile |
+| Втрати ламають хвіст запиту (frontend) | `http-tail`, clean проти `lossy.sh 1`, 500 req/s | 1 Linux + 5 macOS | p99/p50 1.8 → 318; повтори: медіана 2.3 → 149 | **Підтверджено** на двох машинах: один загублений пакет коштує retransmission timeout [3] |
+| Хост бачить втрати як retransmits | `demo-loss` + `lossy.sh 1` | 1 + 5 | 0 → 39/s; повтори 40/s | **Підтверджено.** RTT не є надійним сигналом втрат |
+| Насичений лінк розпізнається | `bandwidth-limit` (200 Mbit/s), `iperf3-streams` | 1 + 5, 1 | 99 % capacity | **Підтверджено**, де шлях віддає свою capacity; пропущено на 1 Gbit/s у VM на macOS ([validation](validation.md#повторні-прогони)) |
+| Для постійного delay потрібен чистий baseline | `delay.sh 5` | 1 + 5 | власний baseline: no bottleneck (1 прогін); чистий baseline: network (6 з 6) | **Підтверджено** |
+| Зайнятий CPU виявляється | `cpu-saturation` | 1 + 5 | найзавантаженіше ядро 100 % | Симптом виявлено; `stress-ng` тут насправді не обмежує throughput |
+| Incast валить goodput на малому буфері | `iperf3-incast`, черга 2.75 МБ → 270 КБ | 3 на кожен розмір черги | сумарно тримається близько 0.8 Gbit/s; retransmits ростуть | **Не відтворено** з до 5 відправниками bulk TCP |
+| Isolation між workloads | `mixed-*`, `netbench compare` | 1 | відношення здебільшого близько 1 (§3) | **Непереконливо** (§4) |
+| Хвіст collective, ECMP, link failure | — | 0 | — | **Не виміряно:** OSU друкує середнє; немає per-link лічильників і профілю відмови |
 
-## 2. Single workloads
+## 2. Одиночні workloads
 
-### Parallel streams and saturation (`iperf3-streams`, `streams-clean`; clean)
+### Паралельні streams і насичення (`iperf3-streams`, `streams-clean`; clean)
 
-| Streams | Throughput, Gbit/s | RTT p99, ms | Verdict |
+| Streams | Throughput, Gbit/s | RTT p99, мс | Verdict |
 |---:|---:|---:|---|
 | 1 | 0.99 | 3.2 | bandwidth |
 | 2 | 0.99 | 3.7 | bandwidth |
 | 4 | 0.99 | 4.1 | bandwidth |
 | 8 | 0.99 | 7.3 | bandwidth |
 
-One stream already fills the 1 Gbit/s link, so more streams add only queueing (RTT ×2.3). This is the saturation case the
-T6 run had misread as a network problem.
+Уже один stream заповнює лінк 1 Gbit/s, тому додаткові streams додають лише queueing (RTT ×2.3). Це той випадок
+насичення, який прогін T6 помилково прочитав як проблему мережі.
 
 ### Fan-in (`iperf3-incast`, `incast-clean`; clean)
 
-| Senders into h4 | Aggregate, Gbit/s | RTT p99, ms | Retrans/s |
+| Відправників на h4 | Сумарно, Gbit/s | RTT p99, мс | Retrans/s |
 |---:|---:|---:|---:|
 | 1 | 0.99 | 2.7 | 0 |
 | 2 | 1.02 | 21.8 | 0 |
 | 3 | 1.03 | 22.0 | 1 |
 | 5 | 1.00 | 22.0 | 1 |
 
-The aggregate stays at the link rate and the queue sits at ≈ 22 ms, i.e. the full `tbf` queue (`latency 20ms`). There is no
-goodput collapse because nothing is dropped.
+Сумарний throughput тримається на швидкості лінка, а черга — на ≈ 22 мс, тобто це повна черга `tbf` (`latency 20ms`).
+Goodput не колапсує, бо нічого не відкидається.
 
-### Fan-in with a shorter queue (`smallbuf.sh`, macOS VM, 3 repetitions, medians)
+### Fan-in із коротшою чергою (`smallbuf.sh`, VM на macOS, 3 повтори, медіани)
 
-The queue of the switch port towards h4 is shortened; it holds about 256 KB of burst plus 1 Gbit/s × the latency
-setting. Each cell: total Gbit/s · retransmits/s · RTT p99 ms.
+Чергу порту комутатора в бік h4 вкорочено; вона вміщає близько 256 КБ burst плюс 1 Gbit/s × значення latency.
+Кожна клітинка: сумарно Gbit/s · retransmits/s · RTT p99 мс.
 
-| Queue (setting) | 1 sender | 2 senders | 3 senders | 5 senders |
+| Черга (налаштування) | 1 відправник | 2 відправники | 3 відправники | 5 відправників |
 |---|---|---|---|---|
-| ≈ 2.75 MB (20 ms) | 0.75 · 0 · 5 | 0.86 · 1 · 30 | 0.83 · 1 · 32 | 0.82 · 2 · 31 |
-| ≈ 0.51 MB (2 ms) | 0.75 · 0 · 6 | 0.85 · 1 · 28 | 0.82 · 14 · 8 | 0.80 · 31 · 9 |
-| ≈ 0.32 MB (0.5 ms) | 0.74 · 0 · 7 | 0.85 · 1 · 34 | 0.81 · 2 · 28 | 0.78 · 52 · 6 |
-| ≈ 0.27 MB (0.1 ms) | 0.74 · 0 · 6 | 0.83 · 7 · 29 | 0.82 · 47 · 7 | 0.81 · 66 · 5 |
+| ≈ 2.75 МБ (20 ms) | 0.75 · 0 · 5 | 0.86 · 1 · 30 | 0.83 · 1 · 32 | 0.82 · 2 · 31 |
+| ≈ 0.51 МБ (2 ms) | 0.75 · 0 · 6 | 0.85 · 1 · 28 | 0.82 · 14 · 8 | 0.80 · 31 · 9 |
+| ≈ 0.32 МБ (0.5 ms) | 0.74 · 0 · 7 | 0.85 · 1 · 34 | 0.81 · 2 · 28 | 0.78 · 52 · 6 |
+| ≈ 0.27 МБ (0.1 ms) | 0.74 · 0 · 6 | 0.83 · 7 · 29 | 0.82 · 47 · 7 | 0.81 · 66 · 5 |
 
-A shorter queue drops more and delays less, but total throughput does not collapse. This does not show that buffers
-do not matter: [6] saw the collapse beyond about 7 servers, with smaller buffers and synchronized block reads, while we
-have at most 5 senders, bulk flows, and a queue that cannot go below the burst. A first attempt with a 32 KB burst was
-dropped: the shaper then delivered only 0.14 Gbit/s even to one sender.
+Коротша черга більше відкидає і менше затримує, але сумарний throughput не колапсує. Це не доводить, що буфери не
+важать: [6] бачив колапс після приблизно 7 серверів, із меншими буферами та synchronized block reads, а в нас щонайбільше
+5 відправників, bulk flows і черга, яку не можна опустити нижче burst. Першу спробу з burst 32 КБ відкинуто: shaper тоді
+віддавав лише 0.14 Gbit/s навіть одному відправнику.
 
-### HTTP (`http-tail`, 10 connections, 2 KB answers)
+### HTTP (`http-tail`, 10 connections, відповіді 2 КБ)
 
-| Profile | Rate | Achieved req/s | p50, ms | p99, ms | p99/p50 |
+| Profile | Rate | Досягнуто req/s | p50, мс | p99, мс | p99/p50 |
 |---|---:|---:|---:|---:|---:|
 | clean | 500 | 499 | 1.25 | 2.30 | 1.8 |
 | clean | 2000 | 1997 | 0.98 | 2.15 | 2.2 |
@@ -72,44 +72,45 @@ dropped: the shaper then delivered only 0.14 Gbit/s even to one sender.
 | lossy 1 % | 2000 | 1142 | 5350 | 7160 | 1.3 |
 | lossy 1 % | 8000 | 1160 | 10380 | 13260 | 1.3 |
 
-At 2000 req/s and above under loss the client falls behind its schedule and wrk2, which counts latency from the planned send
-time, reports the queue of requests that could not be sent; the p99/p50 ratio then reflects that backlog, not the tail of one
-request. The row to read is 500 req/s.
+При 2000 req/s і вище під втратами клієнт відстає від розкладу, і wrk2, який рахує latency від запланованого часу
+надсилання, показує чергу запитів, які не вдалося надіслати; відношення p99/p50 тоді відображає цей backlog, а не хвіст
+одного запиту. Читати треба рядок 500 req/s.
 
-### MPI (`osu-sync`, two ranks h1 → h4, MPICH over TCP)
+### MPI (`osu-sync`, два ranks h1 → h4, MPICH поверх TCP)
 
 | Benchmark | clean | `delay.sh 5` |
 |---|---:|---:|
-| `osu_latency`, 8 B | 6.4 µs | 10 042 µs |
-| `osu_alltoall`, 64 KiB | 521 µs | 10 144 µs |
-| `osu_bw`, 1 MiB | 124.1 MB/s | 120.0 MB/s |
+| `osu_latency`, 8 Б | 6.4 µs | 10 042 µs |
+| `osu_alltoall`, 64 КіБ | 521 µs | 10 144 µs |
+| `osu_bw`, 1 МіБ | 124.1 MB/s | 120.0 MB/s |
 
-`osu_bw` hits 99 % of 1 Gbit/s (bandwidth verdict) in both runs. Without `UCX_NET_DEVICES=eth1` the same run reported
-1.94 Gbit/s because half of the bytes went over the management network; see the T11 PR.
+`osu_bw` досягає 99 % від 1 Gbit/s (verdict bandwidth) в обох прогонах. Без `UCX_NET_DEVICES=eth1` той самий прогін
+показував 1.94 Gbit/s, бо половина байтів ішла через management-мережу; див. PR T11.
 
 ### Loss, delay, bandwidth limit, CPU
 
-Covered by the validation runs in [validation.md](validation.md).
+Покриті прогонами валідації у [validation.md](validation.md).
 
-## 3. Mixed workloads (all into h4; `netbench compare`)
+## 3. Mixed workloads (усе в h4; `netbench compare`)
 
-| Pair | Metric | alone | together | Isolation ratio |
+| Пара | Метрика | alone | together | Isolation ratio |
 |---|---|---:|---:|---:|
-| AI/HPC + frontend | MPI all-to-all latency, µs | 515 (471, 486 in repeats: `mixed-ai-alone-2`, `-3`) | 299 (300 in a repeat: `mixed-ai-frontend-2`) | 1.73 |
-| | HTTP p99, ms | 2.20 | 2.39 | 0.92 |
-| | HTTP p50, ms | 1.06 | 1.16 | 0.91 |
+| AI/HPC + frontend | MPI all-to-all latency, µs | 515 (471, 486 у повторах: `mixed-ai-alone-2`, `-3`) | 299 (300 у повторі: `mixed-ai-frontend-2`) | 1.73 |
+| | HTTP p99, мс | 2.20 | 2.39 | 0.92 |
+| | HTTP p50, мс | 1.06 | 1.16 | 0.91 |
 | AI/HPC + storage | MPI all-to-all latency, µs | 515 | 501 | 1.03 |
 | | iperf3 throughput, Gbit/s | 0.993 | 0.983 | 0.99 |
-| | iperf3 mean RTT, ms | 9.2 | 24.1 | 0.38 |
+| | iperf3 середній RTT, мс | 9.2 | 24.1 | 0.38 |
 
-## 4. What these runs do not show
+## 4. Чого ці прогони не показують
 
-- **Contention that does not add up.** The shared queue grew (iperf3 mean RTT 9.2 → 24.1 ms), yet neither workload lost
-  throughput or MPI latency. An all-to-all of 64 KiB takes ≈ 1 Gbit/s one way and iperf3 bulk ≈ 1 Gbit/s, both into the
-  1 Gbit/s link of h4, and both stayed at full speed. Manual checks (typed by hand, not stored): `osu_bw` next to `iperf3 -P 4`
-  gave 0.66 + 0.88 ≈ 1.5 Gbit/s, and iperf3 -P 10 held ≈ 990 Mbit/s every second while an all-to-all ran next to it. The OSU traffic does cross the shaper (the byte counter of `leaf2:eth3` grows), so the `tbf` profile holds the
-  link rate only approximately; the cause was not found. The isolation ratios above are indicative, not a finding.
-- **AI/HPC latency improved next to HTTP** (515 → 299 µs, repeated). No network explanation exists; a scheduling effect on the
-  shared CPU (MPI busy-polling next to nginx and wrk2) is a guess.
-- **One repetition** of the mixed and MPI runs; the repeats of the other conditions are in [validation.md](validation.md#repeats).
-- **Absolute numbers** (µs, Gbit/s) belong to a software network on one machine; only ratios carry over.
+- **Конкуренція, яка не сходиться.** Спільна черга росла (середній RTT iperf3 9.2 → 24.1 мс), але жоден workload не
+  втратив throughput чи MPI latency. All-to-all по 64 КіБ забирає ≈ 1 Gbit/s в один бік і bulk iperf3 ≈ 1 Gbit/s, обидва
+  в лінк h4 на 1 Gbit/s, і обидва лишились на повній швидкості. Ручні перевірки (набрані руками, не збережені): `osu_bw`
+  поряд з `iperf3 -P 4` дав 0.66 + 0.88 ≈ 1.5 Gbit/s, а iperf3 -P 10 щосекунди тримав ≈ 990 Mbit/s, поки поряд ішов
+  all-to-all. Трафік OSU справді проходить через shaper (лічильник байтів `leaf2:eth3` росте), тож profile `tbf` тримає
+  швидкість лінка лише приблизно; причину не знайдено. Isolation ratios вище орієнтовні, це не знахідка.
+- **Latency AI/HPC покращилась поряд з HTTP** (515 → 299 µs, повторено). Мережевого пояснення немає; здогад — ефект
+  планувальника на спільному CPU (MPI busy-polling поряд з nginx і wrk2).
+- **Один повтор** mixed та MPI прогонів; повтори інших умов — у [validation.md](validation.md#повторні-прогони).
+- **Абсолютні числа** (µs, Gbit/s) належать програмній мережі на одній машині; переносяться лише відношення.

@@ -1,75 +1,76 @@
-# Tool comparison
+# Порівняння інструментів
 
-Which tools reproduce the [traffic profiles](traffic-profiles.md), what they measure, where they fall short,
-and why some common tools are not used.
+Які інструменти відтворюють [traffic profiles](traffic-profiles.md), що вони міряють, де не дотягують і чому
+деякі поширені інструменти не використані.
 
 ## Load generators
 
-| Tool | Reproduces | Metrics | Strengths | Limitations | Used in |
+| Інструмент | Що відтворює | Метрики | Сильні сторони | Обмеження | Де використано |
 |---|---|---|---|---|---|
-| [OSU Micro-Benchmarks](https://mvapich.cse.ohio-state.edu/benchmarks/) over MPI | AI/HPC: point-to-point and collectives (`osu_latency`, `osu_bw`, `osu_alltoall`) | Latency and bandwidth per message size; average latency per collective | Standard suite for comparing MPI implementations and interconnects; message size sweep built in | Runs on CPU over TCP here: no GPU, no RDMA, so absolute numbers do not match real training clusters | Synchronized communication, mixed workloads |
-| [wrk2](https://github.com/giltene/wrk2) | Frontend / HTTP: request-response at a fixed rate | Request rate, latency p50/p95/p99 (HdrHistogram) | Constant request rate (`-R`); latency counted from the scheduled send time, so it avoids coordinated omission | Latency accurate to about ±1 ms; HTTP only; the project is marked experimental | HTTP load, mixed workloads |
-| [iperf3](https://github.com/esnet/iperf) | Bulk TCP: storage-like and background traffic, parallel flows | Throughput, TCP retransmits, mean RTT; JSON output (`-J`) | Simple, scriptable, parallel streams (`-P`) | Bulk transfer only: no replication logic or striped reads. Before 3.16 all streams share one thread and one core | Two-node transfer, parallel flows, bandwidth limit, storage-like traffic |
-| ping | RTT probe next to the load | RTT, probe loss | Available everywhere; measures the path while other traffic runs | ICMP, one probe per interval: misses sub-second spikes | Every scenario (agent probe) |
-| [stress-ng](https://github.com/ColinIanKing/stress-ng) | Host CPU load | — (load only; CPU read by the agent) | Controlled CPU saturation with a known answer | Not network traffic; used only to create the CPU-limit case | CPU saturation validation |
+| [OSU Micro-Benchmarks](https://mvapich.cse.ohio-state.edu/benchmarks/) поверх MPI | AI/HPC: point-to-point і collectives (`osu_latency`, `osu_bw`, `osu_alltoall`) | Latency і bandwidth для кожного розміру повідомлення; середня latency кожного collective | Стандартний набір для порівняння реалізацій MPI та interconnects; sweep по розмірах повідомлень вбудований | Тут працює на CPU через TCP: без GPU та RDMA, тому абсолютні числа не відповідають реальним training-кластерам | Synchronized communication, mixed workloads |
+| [wrk2](https://github.com/giltene/wrk2) | Frontend / HTTP: request-response із фіксованою частотою | Request rate, latency p50/p95/p99 (HdrHistogram) | Постійний request rate (`-R`); latency рахується від запланованого часу надсилання, тому немає coordinated omission | Точність latency близько ±1 мс; лише HTTP; проєкт позначений як експериментальний | HTTP load, mixed workloads |
+| [iperf3](https://github.com/esnet/iperf) | Bulk TCP: storage-like і фоновий трафік, паралельні flows | Throughput, TCP retransmits, середній RTT; вивід у JSON (`-J`) | Простий, зручний для скриптів, паралельні streams (`-P`) | Лише bulk-передача: без логіки реплікації та striped reads. До 3.16 усі streams ділять один thread і одне ядро | Передача між двома вузлами, паралельні flows, bandwidth limit, storage-like трафік |
+| ping | RTT probe поряд із навантаженням | RTT, probe loss | Є всюди; міряє шлях, поки йде інший трафік | ICMP, один probe за інтервал: пропускає сплески коротші за секунду | Кожен сценарій (probe агента) |
+| [stress-ng](https://github.com/ColinIanKing/stress-ng) | Навантаження CPU хоста | — (лише навантаження; CPU читає агент) | Контрольоване насичення CPU з відомою відповіддю | Це не мережевий трафік; використано лише щоб створити випадок CPU-limit | Валідація CPU saturation |
 
-## Network conditions
+## Мережеві умови
 
-| Tool | What it does | Limitations | Used in |
+| Інструмент | Що робить | Обмеження | Де використано |
 |---|---|---|---|
-| [tc netem](https://man7.org/linux/man-pages/man8/tc-netem.8.html) | Delay with jitter and correlation, loss (with correlation), duplication, corruption, reordering | Acts on egress only, so a link is shaped at both ends (`testbed/profiles/lib.sh`); limited by kernel timer granularity | Controlled faults, delay and loss validation |
-| [tc tbf](https://man7.org/linux/man-pages/man8/tc-tbf.8.html) / [htb](https://man7.org/linux/man-pages/man8/tc-htb.8.html) | Bandwidth limit (tbf: one rate per interface; htb: classes with separate rates) | Egress only; burst size changes short-term behavior | Bandwidth limit, link speeds of the testbed |
+| [tc netem](https://man7.org/linux/man-pages/man8/tc-netem.8.html) | Delay з jitter і correlation, loss (з correlation), duplication, corruption, reordering | Діє лише на egress, тому лінк обмежується з обох кінців (`testbed/profiles/lib.sh`); точність обмежена гранулярністю таймерів ядра | Контрольовані faults, валідація delay і loss |
+| [tc tbf](https://man7.org/linux/man-pages/man8/tc-tbf.8.html) / [htb](https://man7.org/linux/man-pages/man8/tc-htb.8.html) | Обмеження bandwidth (tbf: одна швидкість на інтерфейс; htb: класи з окремими швидкостями) | Лише egress; розмір burst змінює короткочасну поведінку | Bandwidth limit, швидкості лінків testbed |
 
-## Not used
+## Не використані
 
-| Tool | Why not |
+| Інструмент | Чому ні |
 |---|---|
-| [GPCNeT](https://github.com/netbench/GPCNET) | Its congestion test is meant to run on at least 95 % of a system's nodes; with 6 hosts the result is not meaningful. Used as a method only: baseline first, then the same test with congestor traffic, which our mixed scenarios follow. |
-| [fio](https://github.com/axboe/fio) over network storage | Needs a storage server (NFS, iSCSI or Ceph) in the testbed, and disk speed would mix with network effects. iperf3 bulk flows approximate the network side of storage. |
-| [netperf](https://github.com/HewlettPackard/netperf) | Overlaps with iperf3 (throughput) and with ping and OSU (request-response latency). One tool per job keeps the parsers and reports small. |
-| [sockperf](https://github.com/Mellanox/sockperf) | Same overlap as netperf: socket latency is covered by ping and OSU. |
+| [GPCNeT](https://github.com/netbench/GPCNET) | Його congestion test має запускатися щонайменше на 95 % вузлів системи; з 6 хостами результат не має сенсу. Використано лише як метод: спершу baseline, потім той самий тест із congestor-трафіком — так побудовані наші mixed-сценарії. |
+| [fio](https://github.com/axboe/fio) по мережевому сховищу | Потребує storage-сервера (NFS, iSCSI чи Ceph) у testbed, а швидкість диска домішалася б до мережевих ефектів. Bulk flows iperf3 наближають мережеву сторону сховища. |
+| [netperf](https://github.com/HewlettPackard/netperf) | Перетинається з iperf3 (throughput), а також із ping та OSU (request-response latency). Один інструмент на задачу тримає парсери та звіти малими. |
+| [sockperf](https://github.com/Mellanox/sockperf) | Той самий перетин, що й у netperf: socket latency покривають ping та OSU. |
 
-## Existing benchmarks and diagnosis systems
+## Наявні бенчмарки та системи діагностики
 
-The tools above only generate load. These are the existing ways to answer "is the network good enough, and is it to
-blame?". Every cell comes from the source in the first column; a source we could not read is not listed.
+Інструменти вище лише генерують навантаження. Нижче — наявні способи відповісти на питання «чи достатньо добра
+мережа і чи винна саме вона?». Кожна клітинка взята з джерела в першій колонці; джерело, яке ми не змогли
+прочитати, у таблиці не вказане.
 
-| System | Question it answers | What it needs | What it does not tell |
+| Система | На яке питання відповідає | Що їй потрібно | Чого вона не каже |
 |---|---|---|---|
-| [MLPerf Training](https://arxiv.org/abs/1910.01500) | How long a whole system takes to train a model to a target quality (time to train) | A full training system; the report lists nodes, accelerators, storage and interconnect | One end-to-end number: the network is part of the system description, not a separate result |
-| [NCCL tests](https://github.com/NVIDIA/nccl-tests) | Are NCCL collectives correct, and how fast (bus bandwidth) | NVIDIA GPUs and CUDA | The README claims no way to say whether a slow result is the network or the host |
-| [perftest](https://github.com/linux-rdma/perftest) | Bandwidth and latency of RDMA operations between two hosts, for HW/SW tuning | RDMA devices (libibverbs) on a client and a server | "Not designed to emulate any real application traffic" (README §4) |
-| [Pingmesh](https://conferences.sigcomm.org/sigcomm/2015/pdf/papers/p139.pdf) (Microsoft, SIGCOMM 2015) | Is an application's latency problem caused by the network; where do drops and latency appear | An agent on **every** server, plus a controller and a data analysis pipeline | Latency and drop rate from probes; it does not generate the workload |
-| [007](https://www.usenix.org/system/files/conference/nsdi18/nsdi18-arzani.pdf) (Microsoft, NSDI 2018) | Which link dropped the packet of a given TCP flow | A host agent; traceroute answers from switches; no changes to the network | Packet drops only |
-| [NetBouncer](https://www.usenix.org/system/files/nsdi19-tan.pdf) (Microsoft, NSDI 2019) | Which device or link is failing, including gray failures | Probing agents on servers; switches that forward IP-in-IP | Non-transient packet loss only |
+| [MLPerf Training](https://arxiv.org/abs/1910.01500) | За скільки вся система натренує модель до цільової якості (time to train) | Повна training-система; у звіті перелічені вузли, accelerators, storage та interconnect | Одне наскрізне число: мережа є частиною опису системи, а не окремим результатом |
+| [NCCL tests](https://github.com/NVIDIA/nccl-tests) | Чи коректні collectives NCCL і наскільки швидкі (bus bandwidth) | NVIDIA GPU та CUDA | README не обіцяє способу з'ясувати, чи повільний результат — це мережа чи хост |
+| [perftest](https://github.com/linux-rdma/perftest) | Bandwidth і latency RDMA-операцій між двома хостами, для тюнінгу HW/SW | RDMA-пристрої (libibverbs) на клієнті та сервері | «Not designed to emulate any real application traffic» (README §4) |
+| [Pingmesh](https://conferences.sigcomm.org/sigcomm/2015/pdf/papers/p139.pdf) (Microsoft, SIGCOMM 2015) | Чи спричинена проблема з latency застосунку мережею; де виникають drops і latency | Агент на **кожному** сервері, плюс контролер і pipeline аналізу даних | Latency і drop rate з probes; навантаження не генерує |
+| [007](https://www.usenix.org/system/files/conference/nsdi18/nsdi18-arzani.pdf) (Microsoft, NSDI 2018) | Який лінк загубив пакет конкретного TCP flow | Агент на хості; відповіді traceroute від комутаторів; без змін у мережі | Лише packet drops |
+| [NetBouncer](https://www.usenix.org/system/files/nsdi19-tan.pdf) (Microsoft, NSDI 2019) | Який пристрій чи лінк відмовляє, включно з gray failures | Probing-агенти на серверах; комутатори, що пересилають IP-in-IP | Лише non-transient packet loss |
 
-**Why the question matters.** Pingmesh reports that about 50 % of problems that look like "network" problems in
-Microsoft's data centers are not caused by the network (§1).
+**Чому це питання важливе.** Pingmesh повідомляє, що близько 50 % проблем, які виглядають як «мережеві» в
+дата-центрах Microsoft, мережею не спричинені (§1).
 
-**Where netbench stands.** Benchmarks (MLPerf, NCCL tests, perftest) measure how fast something is. Diagnosis systems
-(Pingmesh, 007, NetBouncer) run in production and look for faults in the network. netbench is between them, and much
-smaller than either: it generates the traffic of a workload class, compares host metrics with an idle baseline and says
-which limit shows up: bandwidth, host CPU or network. It needs no switch access and no special hardware, and for the
-same reason it cannot locate a fault inside the network.
+**Де тут netbench.** Бенчмарки (MLPerf, NCCL tests, perftest) міряють, наскільки щось швидке. Системи діагностики
+(Pingmesh, 007, NetBouncer) працюють у продакшні й шукають несправності в мережі. netbench стоїть між ними і набагато
+менший за обидва типи: він генерує трафік класу workload, порівнює метрики хостів з idle baseline і каже, яке
+обмеження проявляється: bandwidth, CPU хоста чи мережа. Йому не потрібен доступ до комутаторів і спеціальне залізо,
+і з тієї самої причини він не може локалізувати fault усередині мережі.
 
-## Pitfalls
+## Підводні камені
 
-- **iperf3 version:** check `iperf3 --version` ≥ 3.16. In older versions all streams share one core, so the
-  load generator itself becomes the bottleneck at high rates.
-- **Open-loop vs closed-loop:** wrk2 keeps the request rate fixed. A closed-loop tool slows down when the
-  server slows down and hides the tail latency.
-- **netem on one end:** shaping only the sender side leaves the reverse path (ACKs) clean. Our profiles shape
-  both ends of each link.
-- **MPI over TCP:** OSU results show the communication pattern, not the RDMA performance of the MPI library.
+- **Версія iperf3:** перевіряйте, що `iperf3 --version` ≥ 3.16. У старіших версіях усі streams ділять одне ядро, тож
+  на високих швидкостях вузьким місцем стає сам load generator.
+- **Open-loop проти closed-loop:** wrk2 тримає request rate фіксованим. Closed-loop інструмент сповільнюється, коли
+  сповільнюється сервер, і ховає tail latency.
+- **netem на одному кінці:** обмеження лише на боці відправника лишає зворотний шлях (ACK) чистим. Наші profiles
+  обмежують обидва кінці кожного лінка.
+- **MPI поверх TCP:** результати OSU показують communication pattern, а не RDMA-продуктивність MPI-бібліотеки.
 
-## Sources
+## Джерела
 
-- iperf3 3.16 multi-threading: [ESnet iperf3 FAQ](https://software.es.net/iperf/faq.html),
+- Multi-threading в iperf3 3.16: [ESnet iperf3 FAQ](https://software.es.net/iperf/faq.html),
   [ESnet release news](https://es.net/news-and-publications/esnet-news/2024/esnet-releases-new-version-of-iperf-network-performance-measurement-tool)
-- wrk2 rate and latency recording: [wrk2 README](https://raw.githubusercontent.com/giltene/wrk2/master/README.md)
-- OSU benchmark definitions: [LLNL OMB page](https://software.llnl.gov/benchmarks/71_omb/omb.html),
+- Rate і запис latency у wrk2: [wrk2 README](https://raw.githubusercontent.com/giltene/wrk2/master/README.md)
+- Визначення бенчмарків OSU: [LLNL OMB page](https://software.llnl.gov/benchmarks/71_omb/omb.html),
   [MVAPICH benchmarks](https://mvapich.cse.ohio-state.edu/benchmarks/)
-- netem options and egress behavior: [tc-netem(8)](https://man7.org/linux/man-pages/man8/tc-netem.8.html)
-- GPCNeT scale requirement: [GPCNET README](https://github.com/netbench/GPCNET); paper:
+- Опції netem і поведінка на egress: [tc-netem(8)](https://man7.org/linux/man-pages/man8/tc-netem.8.html)
+- Вимога GPCNeT до масштабу: [GPCNET README](https://github.com/netbench/GPCNET); стаття:
   S. Chunduri et al., *GPCNeT: Designing a Benchmark Suite for Inducing and Measuring Contention in HPC
   Networks*, SC19 ([doi:10.1145/3295500.3356215](https://doi.org/10.1145/3295500.3356215))

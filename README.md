@@ -54,7 +54,7 @@ Requirements of four workload classes (AI/HPC, frontend, distributed storage, cl
 | Isolation between workloads | inconclusive |
 | ECMP, link failure, tail of a collective | not measured |
 
-Details: [results at a glance](docs/results/experiments.md#1-results-at-a-glance) · [validation](docs/results/validation.md) · [recommendations](docs/recommendations.md).
+Details: [results at a glance](docs/results/experiments.md#1-результати-одним-поглядом) · [validation](docs/results/validation.md) · [recommendations](docs/recommendations.md).
 
 ## netbench
 

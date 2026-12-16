@@ -1,88 +1,88 @@
-# Test scenario matrix
+# Матриця тестових сценаріїв
 
-Each row starts from a **requirement** in [traffic-profiles.md](traffic-profiles.md) and says how, if at all,
-the demo can check it. The PoC is a demonstration: it checks only what host metrics and a 1 Gbit/s
-virtual leaf-spine can show. Everything else is listed with the reason, so it is clear what the demo does not prove.
+Кожен рядок починається з **вимоги** з [traffic-profiles.md](traffic-profiles.md) і каже, чи може демо її перевірити
+і як. PoC — це демонстрація: він перевіряє лише те, що видно з метрик хостів і віртуального leaf-spine на 1 Gbit/s.
+Усе інше перелічене з причиною, щоб було ясно, чого демо не доводить.
 
-How to read the columns:
+Як читати колонки:
 
-- **Visible from a host**: the metric the demo collects that would move if the requirement is violated.
-  Collected: iperf3 throughput and TCP retransmits, ping RTT and loss, per-host `/proc` counters (CPU, TCP/IP, interface), CPU of the Docker host.
-- **Scale-free test**: the form of the requirement that does not depend on 400 Gbit/s or µs-level hardware
-  (share of line rate, loss fraction, tail/median ratio, fan-in, slowdown ratio).
-- **Demo covers**: **yes** (a run can show it), **partly** (a symptom only), **no** (reason given).
-- **Scenario**: a file in `scenarios/`. Network conditions come from `testbed/profiles/`. Results of the runs are in [results/experiments.md](results/experiments.md); the real runs are kept as fixtures in `testdata/runs/`.
+- **Видно з хоста**: метрика, яку збирає демо і яка зміниться, якщо вимогу порушено.
+  Збираються: throughput і TCP retransmits з iperf3, RTT і loss з ping, лічильники `/proc` кожного хоста (CPU, TCP/IP, інтерфейс), CPU Docker-хоста.
+- **Scale-free тест**: форма вимоги, що не залежить від 400 Gbit/s чи заліза рівня µs
+  (частка line rate, частка втрат, відношення tail/median, fan-in, slowdown ratio).
+- **Демо покриває**: **так** (прогін може це показати), **частково** (лише симптом), **ні** (названо причину).
+- **Сценарій**: файл у `scenarios/`. Мережеві умови беруться з `testbed/profiles/`. Результати прогонів — у [results/experiments.md](results/experiments.md); справжні прогони збережені як fixtures у `testdata/runs/`.
 
-## 1. Requirements → tests
+## 1. Вимоги → тести
 
-Priorities are from the summary matrix in `traffic-profiles.md`. Only critical requirements and the ones a demo can touch are listed.
+Пріоритети взяті з підсумкової матриці `traffic-profiles.md`. Перелічені лише критичні вимоги та ті, яких демо може торкнутися.
 
 ### AI/HPC backend
 
-| Requirement (priority) | Visible from a host | Scale-free test | Demo covers | Why / limit | Scenario |
+| Requirement (пріоритет) | Видно з хоста | Scale-free тест | Демо покриває | Чому / обмеження | Сценарій |
 |---|---|---|---|---|---|
-| Loss and reordering (critical) | TCP retransmits, ping loss | Retransmit and probe-loss growth against baseline under injected loss (`lossy.sh`) | partly | The real requirement is a lossless RoCEv2 fabric (PFC); TCP over netem shows loss sensitivity, not lossless behaviour | `demo-loss.yaml` + `lossy.sh 1` (run) |
-| Tail latency and jitter (critical) | OSU mean latency; ping RTT p99 vs baseline | P99/P50 of collective latency (reference range in [traffic-profiles.md](traffic-profiles.md)) | partly | OSU prints an average only, so no p99/p50 of a collective; the delay run shows the mean moves with the added RTT | `osu-sync.yaml` (run, clean and `delay.sh 5`) |
-| Burst / incast (critical) | RTT growth, retransmits with N senders into one receiver | Fan-in up to 5 senders to one receiver; goodput share of the receiver link | partly | No PFC. The runs show queueing and, with a short queue, retransmits, not the collapse of a small-buffer switch | `iperf3-incast.yaml`, `smallbuf.sh` (run) |
-| Path balance, ECMP (critical) | — (needs per-uplink counters) | Max-Mean Ratio over the two spine uplinks, close to 1 | no | The agent reads host counters only; leaf and spine counters are not collected (backlog B2) | — |
-| Bandwidth (critical) | iperf3 throughput vs `capacity` | Throughput as a share of line rate | yes | 1 Gbit/s instead of 400 Gbit/s; the share, not the number, is checked. A saturated link reads as "bandwidth", also under a 200 Mbit/s `tbf` | `iperf3-streams.yaml`, `bandwidth-limit.yaml` (run) |
-| Link failure (critical) | Throughput and RTT during a failed uplink | Share of throughput kept after one of two uplinks goes down | no | No profile takes a link down yet (backlog B2); no dual-ToR on the testbed | — |
-| Isolation (important) | OSU latency with iperf3 bulk running | Isolation ratio = alone / together ([16] reference 0.2–1.0) | partly | `netbench compare` gives the ratio, but the queue grew while neither workload lost throughput or MPI latency, which a 1 Gbit/s link cannot explain; the shaper does not hold 1 Gbit/s strictly, so indicative only | `mixed-ai-storage.yaml` + `mixed-ai-alone.yaml` + `mixed-storage-alone.yaml` (run) |
+| Loss and reordering (критична) | TCP retransmits, ping loss | Ріст retransmits і probe loss відносно baseline під внесеними втратами (`lossy.sh`) | частково | Справжня вимога — lossless RoCEv2 fabric (PFC); TCP поверх netem показує чутливість до втрат, а не lossless-поведінку | `demo-loss.yaml` + `lossy.sh 1` (прогнано) |
+| Tail latency and jitter (критична) | Середня latency OSU; ping RTT p99 проти baseline | P99/P50 latency collective (орієнтовний діапазон у [traffic-profiles.md](traffic-profiles.md)) | частково | OSU друкує лише середнє, тому p99/p50 collective немає; прогін із delay показує, що середнє росте разом із доданим RTT | `osu-sync.yaml` (прогнано, clean і `delay.sh 5`) |
+| Burst / incast (критична) | Ріст RTT, retransmits при N відправниках в одного отримувача | Fan-in до 5 відправників на одного отримувача; частка goodput лінка отримувача | частково | Немає PFC. Прогони показують queueing і, з короткою чергою, retransmits, але не колапс комутатора з малим буфером | `iperf3-incast.yaml`, `smallbuf.sh` (прогнано) |
+| Path balance, ECMP (критична) | — (потрібні лічильники по uplinks) | Max-Mean Ratio по двох uplinks до spine, близький до 1 | ні | Агент читає лише лічильники хостів; лічильники leaf і spine не збираються (беклог B2) | — |
+| Bandwidth (критична) | Throughput iperf3 проти `capacity` | Throughput як частка line rate | так | 1 Gbit/s замість 400 Gbit/s; перевіряється частка, а не число. Насичений лінк читається як «bandwidth», також під `tbf` 200 Mbit/s | `iperf3-streams.yaml`, `bandwidth-limit.yaml` (прогнано) |
+| Link failure (критична) | Throughput і RTT під час відмови uplink | Частка throughput, що лишається після відключення одного з двох uplinks | ні | Жоден profile поки не вимикає лінк (беклог B2); на testbed немає dual-ToR | — |
+| Isolation (важлива) | Latency OSU, поки працює bulk iperf3 | Isolation ratio = alone / together (орієнтир [16]: 0.2–1.0) | частково | `netbench compare` дає відношення, але черга росла, а жоден workload не втратив throughput чи MPI latency, чого лінк 1 Gbit/s не пояснює; shaper не тримає 1 Gbit/s строго, тому результат лише орієнтовний | `mixed-ai-storage.yaml` + `mixed-ai-alone.yaml` + `mixed-storage-alone.yaml` (прогнано) |
 
 ### Distributed storage
 
-| Requirement (priority) | Visible from a host | Scale-free test | Demo covers | Why / limit | Scenario |
+| Requirement (пріоритет) | Видно з хоста | Scale-free тест | Демо покриває | Чому / обмеження | Сценарій |
 |---|---|---|---|---|---|
-| Loss and reordering (critical for synchronized reads) | TCP retransmits, throughput | Goodput drop against retransmitted bytes (reference in [traffic-profiles.md](traffic-profiles.md)) | partly | iperf3 bulk, no striped read; shows loss cost on long flows only | `demo-loss.yaml` + `lossy.sh 1` (run) |
-| Burst / incast (critical) | Throughput of N→1 flows, retransmits | Number of servers before goodput collapses; grows with per-port buffer | partly | No collapse with up to 5 senders, also with the queue shortened to the burst size; [6] used more servers, smaller buffers and synchronized reads | `iperf3-incast.yaml`, `smallbuf.sh` (run) |
-| Tail latency (important) | Time of a fixed-size transfer | Transfer time / ideal time (bytes ÷ line rate), target ≈ 1 | no | iperf3 reports throughput, not per-block time | — |
-| Bandwidth (important) | iperf3 throughput | Share of line rate with parallel flows | yes | — | `iperf3-streams.yaml` (run) |
+| Loss and reordering (критична для synchronized reads) | TCP retransmits, throughput | Падіння goodput проти повторно переданих байтів (орієнтир у [traffic-profiles.md](traffic-profiles.md)) | частково | iperf3 bulk, без striped read; показує ціну втрат лише на довгих flows | `demo-loss.yaml` + `lossy.sh 1` (прогнано) |
+| Burst / incast (критична) | Throughput flows N→1, retransmits | Кількість серверів до колапсу goodput; росте з per-port буфером | частково | Колапсу немає до 5 відправників, навіть із чергою, вкороченою до розміру burst; [6] мав більше серверів, менші буфери та synchronized reads | `iperf3-incast.yaml`, `smallbuf.sh` (прогнано) |
+| Tail latency (важлива) | Час передачі фіксованого обсягу | Час передачі / ідеальний час (байти ÷ line rate), target ≈ 1 | ні | iperf3 звітує throughput, а не час кожного блоку | — |
+| Bandwidth (важлива) | Throughput iperf3 | Частка line rate з паралельними flows | так | — | `iperf3-streams.yaml` (прогнано) |
 
 ### Frontend / HTTP
 
-| Requirement (priority) | Visible from a host | Scale-free test | Demo covers | Why / limit | Scenario |
+| Requirement (пріоритет) | Видно з хоста | Scale-free тест | Демо покриває | Чому / обмеження | Сценарій |
 |---|---|---|---|---|---|
-| Tail latency (critical) | wrk2 p50/p95/p99 | p99/p50 per request-rate step | yes | No Facebook-scale fan-out | `http-tail.yaml` (run) |
-| Loss and reordering (critical) | Request p99 and TCP retransmits | p99 inflation under injected loss | yes | Reproduced: under 1 % loss the tail detaches from the median ([results](results/experiments.md)), as [3] says | `http-tail.yaml` + `lossy.sh 1` (run) |
-| Burst / incast (critical) | p99 under fan-in | p99 vs number of parallel clients | no | One wrk2 client; connections and request rate are stepped, but there is no multi-client fan-in | — |
-| Isolation (critical) | HTTP p99 with AI/HPC traffic on the same receiver | Isolation ratio of HTTP p99 | partly | Next to an all-to-all the queue grew but no workload lost throughput (see AI/HPC isolation) | `mixed-ai-frontend.yaml` + `mixed-ai-alone.yaml` + `mixed-frontend-alone.yaml` (run) |
+| Tail latency (критична) | wrk2 p50/p95/p99 | p99/p50 на кожному кроці request rate | так | Немає fan-out масштабу Facebook | `http-tail.yaml` (прогнано) |
+| Loss and reordering (критична) | p99 запиту і TCP retransmits | Роздування p99 під внесеними втратами | так | Відтворено: при 1 % втрат хвіст відривається від медіани ([results](results/experiments.md)), як і каже [3] | `http-tail.yaml` + `lossy.sh 1` (прогнано) |
+| Burst / incast (критична) | p99 під fan-in | p99 проти кількості паралельних клієнтів | ні | Один клієнт wrk2; connections і request rate змінюються по кроках, але multi-client fan-in немає | — |
+| Isolation (критична) | HTTP p99 з AI/HPC-трафіком на того самого отримувача | Isolation ratio для HTTP p99 | частково | Поряд з all-to-all черга росла, але жоден workload не втратив throughput (див. isolation для AI/HPC) | `mixed-ai-frontend.yaml` + `mixed-ai-alone.yaml` + `mixed-frontend-alone.yaml` (прогнано) |
 
 ### Cloud-native
 
-Studied in theory (proposal). The demo covers none of it directly; wrk2 against a single service is only an approximation of one hop.
-Tail latency is critical [8]; base latency and isolation are important [9]; the other five rows (loss, bandwidth, incast, ECMP, link failure) are our assessment in the source document.
+Вивчено теоретично (proposal). Демо нічого з цього прямо не покриває; wrk2 проти одного сервісу — лише наближення одного hop.
+Tail latency критична [8]; base latency та isolation важливі [9]; решта п'ять рядків (loss, bandwidth, incast, ECMP, link failure) — наша оцінка у вихідному документі.
 
-## 2. Scenarios of the proposal → requirements
+## 2. Сценарії з proposal → вимоги
 
-| Scenario | Tools | Requirements it exercises | Scenario file |
+| Сценарій | Інструменти | Які вимоги зачіпає | Файл сценарію |
 |---|---|---|---|
-| Transfer between two nodes | iperf3 + ping | Bandwidth, base latency; baseline for everything | `iperf3-streams.yaml` (first step) |
-| Parallel flows | iperf3 + ping | Bandwidth, scaling with flows | `iperf3-streams.yaml`, `iperf3-incast.yaml` |
-| Synchronous communication | OSU over MPI | AI/HPC latency, bandwidth, all-to-all | `osu-sync.yaml` |
-| HTTP load | wrk2 | Frontend tail latency, loss | `http-tail.yaml` |
+| Передача між двома вузлами | iperf3 + ping | Bandwidth, base latency; baseline для всього | `iperf3-streams.yaml` (перший крок) |
+| Паралельні flows | iperf3 + ping | Bandwidth, масштабування з кількістю flows | `iperf3-streams.yaml`, `iperf3-incast.yaml` |
+| Synchronous communication | OSU поверх MPI | Latency, bandwidth, all-to-all для AI/HPC | `osu-sync.yaml` |
+| HTTP load | wrk2 | Tail latency і loss для frontend | `http-tail.yaml` |
 | Controlled faults | tc netem + ping | Loss and reordering (`lossy.sh`), base latency (`delay.sh`) | `demo-loss.yaml`, `osu-sync.yaml` |
 | Bandwidth limit | tc tbf + iperf3 | Bandwidth | `bandwidth-limit.yaml` (`UPLINK_RATE=200mbit oversub.sh`) |
 | AI/HPC + frontend (mixed) | OSU + wrk2 | Isolation | `mixed-ai-frontend.yaml` |
-| AI/HPC + storage-like (mixed) | OSU + iperf3 | Isolation, bandwidth sharing | `mixed-ai-storage.yaml` |
+| AI/HPC + storage-like (mixed) | OSU + iperf3 | Isolation, поділ bandwidth | `mixed-ai-storage.yaml` |
 
-## 3. Validation conditions (does the PoC itself work)
+## 3. Умови валідації (чи працює сам PoC)
 
-These do not check a requirement; they check that the demo's verdicts match a condition we set.
-Expected and measured results: [results/validation.md](results/validation.md).
+Вони не перевіряють вимогу; вони перевіряють, що verdict демо відповідає умові, яку задали ми самі.
+Очікувані та виміряні результати: [results/validation.md](results/validation.md).
 
-| Condition | How it is set | Expected verdict | Run |
+| Умова | Як задана | Очікуваний verdict | Прогін |
 |---|---|---|---|
-| Clean | `clean.sh` with `demo-loss.yaml` (capped at 300 Mbit/s; an uncapped flow saturates the link) | no bottleneck | `demo-clean`, `-2`, `-3` |
-| Packet loss | `lossy.sh 1` with `demo-loss.yaml` | network (loss / retransmits) | `demo-loss` |
-| Bandwidth limit | `UPLINK_RATE=200mbit oversub.sh` with `bandwidth-limit.yaml` | bandwidth | `bandwidth-limit` |
-| Network delay | `delay.sh 5` with `demo-loss.yaml`, baseline from a clean run | network (RTT) | `demo-delay` |
-| CPU saturation | `cpu-saturation.yaml` (stress-ng next to a capped flow) | host cpu | `cpu-saturation` |
+| Clean | `clean.sh` з `demo-loss.yaml` (обмежено 300 Mbit/s; необмежений flow насичує лінк) | no bottleneck | `demo-clean`, `-2`, `-3` |
+| Packet loss | `lossy.sh 1` з `demo-loss.yaml` | network (loss / retransmits) | `demo-loss` |
+| Bandwidth limit | `UPLINK_RATE=200mbit oversub.sh` з `bandwidth-limit.yaml` | bandwidth | `bandwidth-limit` |
+| Network delay | `delay.sh 5` з `demo-loss.yaml`, baseline з чистого прогону | network (RTT) | `demo-delay` |
+| CPU saturation | `cpu-saturation.yaml` (stress-ng поряд з обмеженим flow) | host cpu | `cpu-saturation` |
 
-## 4. What the demo does not check (summary)
+## 4. Чого демо не перевіряє (підсумок)
 
-- **Lossless transport (PFC, RoCEv2)** and its failure modes: no RDMA on the testbed.
-- **Absolute values** (400 Gbit/s per GPU, µs-level latency): links are 1 Gbit/s, hosts and routers share one CPU.
-- **Switch-side behaviour** (buffer occupancy, per-link balance, ECN/PFC counters): only host metrics are collected.
-- **Link failure and dual-homing**: no profile takes a link down yet.
-- **Real storage and microservice call graphs**: iperf3 is a bulk-flow stand-in; cloud-native is theory.
-- **A strictly enforced link rate**: the `tbf` shaper let a mixed pair carry more than 1 Gbit/s in a manual check, so contention results are indicative.
+- **Lossless transport (PFC, RoCEv2)** та його режими відмов: на testbed немає RDMA.
+- **Абсолютні значення** (400 Gbit/s на GPU, latency рівня µs): лінки 1 Gbit/s, хости й маршрутизатори ділять один CPU.
+- **Поведінка на боці комутатора** (заповнення буферів, баланс по лінках, лічильники ECN/PFC): збираються лише метрики хостів.
+- **Link failure і dual-homing**: жоден profile поки не вимикає лінк.
+- **Справжнє сховище та call graphs мікросервісів**: iperf3 лише замінник bulk flow; cloud-native — теорія.
+- **Строго дотримана швидкість лінка**: у ручній перевірці shaper `tbf` пропустив mixed-пару понад 1 Gbit/s, тому результати конкуренції орієнтовні.

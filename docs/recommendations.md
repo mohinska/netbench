@@ -1,66 +1,68 @@
-# Recommendations: which requirements to check first, and how
+# Рекомендації: які вимоги перевіряти першими і як
 
-This is what the project concludes about evaluating a data center network for the four workload classes. **Facts** cite a
-source from [traffic-profiles.md](traffic-profiles.md) or a run in [results/](results/experiments.md); **assumptions** are
-marked. Each requirement names the test of [test-matrix.md](test-matrix.md) that checks it, and what the demo could not show.
+Це те, що проєкт виснував про оцінювання мережі дата-центру для чотирьох класів workload. **Факти** посилаються на
+джерело з [traffic-profiles.md](traffic-profiles.md) або на прогін у [results/](results/experiments.md); **припущення**
+позначені. Для кожної вимоги названо тест із [test-matrix.md](test-matrix.md), який її перевіряє, і те, чого демо
+показати не змогло.
 
-## 1. Order of checking, by class
+## 1. Порядок перевірки за класами
 
-Priority is from the summary matrix of `traffic-profiles.md` (critical = a violation breaks the workload's goal).
+Пріоритет взято з підсумкової матриці `traffic-profiles.md` (критична = порушення ламає мету workload).
 
-### AI/HPC backend (goal: iteration completion time)
+### AI/HPC backend (мета: час завершення ітерації)
 
-| # | Requirement | Why first | Test | Status of the evidence |
+| # | Requirement | Чому першою | Тест | Стан доказів |
 |---|---|---|---|---|
-| 1 | Loss and reordering | A collective waits for its slowest transfer, and loss recovery in RoCE is expensive enough to stall it [11][13] | `demo-loss.yaml` + `lossy.sh` (loss sensitivity only) | Fact (sources). The demo cannot test a lossless fabric. No source gives an SLA value; the loss bounds are our reading of the anchors |
-| 2 | Tail latency of a collective | The slowest flow sets the step [4]; the tail in public clouds is far from the median [15] | `osu-sync.yaml`; P99/P50 needs per-iteration data OSU does not print | Fact for the mechanism; **no numeric target exists** in the sources read |
-| 3 | Burst / incast and path balance | AlltoAll microbursts and few large flows hashing onto the same link [4][5] | `iperf3-incast.yaml` (queueing only); ECMP and failure **not testable** here | Fact (sources). The demo showed no collapse (deep buffer) |
-| 4 | Bandwidth and link failure | Near line rate during bursts; access links fail every month in production [5] | `iperf3-streams.yaml`, `bandwidth-limit.yaml` for bandwidth; failure not tested | Fact (sources); bandwidth tested at 1 Gbit/s only |
-| 5 | Isolation | Training traffic belongs on its own fabric [4][5]; other jobs on a shared HPC network change runtimes widely [12] | `mixed-ai-storage.yaml`, `netbench compare` | Fact for the design; **our runs were inconclusive** (the queue grew, yet no workload lost throughput or MPI latency) |
+| 1 | Loss and reordering | Collective чекає найповільнішу передачу, а loss recovery в RoCE достатньо дорогий, щоб її зупинити [11][13] | `demo-loss.yaml` + `lossy.sh` (лише чутливість до втрат) | Факт (джерела). Демо не може перевірити lossless fabric. Жодне джерело не дає значення SLA; межі втрат — наше прочитання орієнтирів |
+| 2 | Tail latency collective | Найповільніший flow задає тривалість кроку [4]; у публічних хмарах хвіст далеко від медіани [15] | `osu-sync.yaml`; для P99/P50 потрібні дані по ітераціях, яких OSU не друкує | Факт щодо механізму; **числового target у прочитаних джерелах немає** |
+| 3 | Burst / incast і path balance | Мікросплески AlltoAll і кілька великих flows, що хешуються на той самий лінк [4][5] | `iperf3-incast.yaml` (лише queueing); ECMP і відмову тут **перевірити не можна** | Факт (джерела). Демо колапсу не показало (глибокий буфер) |
+| 4 | Bandwidth і link failure | Near line rate під час bursts; access-лінки в продакшні відмовляють щомісяця [5] | `iperf3-streams.yaml`, `bandwidth-limit.yaml` для bandwidth; відмова не тестувалась | Факт (джерела); bandwidth перевірено лише на 1 Gbit/s |
+| 5 | Isolation | Трафік навчання має йти власною fabric [4][5]; інші задачі на спільній HPC-мережі сильно змінюють час виконання [12] | `mixed-ai-storage.yaml`, `netbench compare` | Факт щодо дизайну; **наші прогони непереконливі** (черга росла, але жоден workload не втратив throughput чи MPI latency) |
 
-### Frontend / HTTP (goal: p99 request latency)
+### Frontend / HTTP (мета: p99 latency запиту)
 
-| # | Requirement | Why first | Test | Status of the evidence |
+| # | Requirement | Чому першою | Тест | Стан доказів |
 |---|---|---|---|---|
-| 1 | Loss and reordering | A short answer is a few packets, so one loss is a timeout far longer than the deadline [3] | `http-tail.yaml` + `lossy.sh 1` | **Fact, reproduced** on two machines ([results](results/experiments.md#1-results-at-a-glance)) |
-| 2 | Tail latency | Tight task deadlines inside the request SLA [3]; fan-out turns a rare slow server into a common slow request [8] | `http-tail.yaml` (p99/p50 per rate) | Fact (sources); measurable, no SLA value to compare with |
-| 3 | Burst / incast | Even small replies from many workers are lost when long flows hold the queue [3] | not tested (one wrk2 client) | Fact (sources) |
-| 4 | Isolation | Short flows must not queue behind bulk flows [3] | `mixed-ai-frontend.yaml` | Fact for the mechanism; our runs were inconclusive |
+| 1 | Loss and reordering | Коротка відповідь — це кілька пакетів, тому одна втрата означає таймаут, набагато довший за дедлайн [3] | `http-tail.yaml` + `lossy.sh 1` | **Факт, відтворено** на двох машинах ([results](results/experiments.md#1-результати-одним-поглядом)) |
+| 2 | Tail latency | Жорсткі task-дедлайни всередині SLA запиту [3]; fan-out перетворює рідкісний повільний сервер на частий повільний запит [8] | `http-tail.yaml` (p99/p50 на кожному rate) | Факт (джерела); виміряти можна, значення SLA для порівняння немає |
+| 3 | Burst / incast | Навіть малі відповіді від багатьох workers губляться, коли long flows тримають чергу [3] | не тестувалось (один клієнт wrk2) | Факт (джерела) |
+| 4 | Isolation | Короткі flows не мають стояти в черзі за bulk flows [3] | `mixed-ai-frontend.yaml` | Факт щодо механізму; наші прогони непереконливі |
 
-### Distributed storage (goal: goodput without collapse)
+### Distributed storage (мета: goodput без колапсу)
 
-| # | Requirement | Why first | Test | Status of the evidence |
+| # | Requirement | Чому першою | Тест | Стан доказів |
 |---|---|---|---|---|
-| 1 | Burst / incast and loss on synchronized reads | Throughput collapses beyond a handful of servers on a small-buffer switch [6] | `iperf3-incast.yaml` | Fact (sources); **not reproduced** with up to 5 senders of bulk TCP |
-| 2 | Bandwidth | Replication and recovery share the network, and recovery time sets the risk of data loss [7] | `iperf3-streams.yaml` | Vendor guidance |
-| 3 | Tail of a block read | A block read is as slow as its slowest server, and one timeout dominates it [6] | no test (iperf3 gives throughput) | Fact; arithmetic only; **no SLA value** |
+| 1 | Burst / incast і втрати на synchronized reads | Throughput колапсує вже після кількох серверів на комутаторі з малим буфером [6] | `iperf3-incast.yaml` | Факт (джерела); **не відтворено** з до 5 відправниками bulk TCP |
+| 2 | Bandwidth | Реплікація і recovery ділять мережу, а час recovery визначає ризик втрати даних [7] | `iperf3-streams.yaml` | Рекомендація вендора |
+| 3 | Хвіст читання блоку | Читання блоку таке повільне, як його найповільніший сервер, і один таймаут домінує в ньому [6] | тесту немає (iperf3 дає throughput) | Факт; лише арифметика; **значення SLA немає** |
 
-### Cloud-native (goal: end-to-end request tail)
+### Cloud-native (мета: хвіст наскрізного запиту)
 
-Tail latency is critical [8]; base latency and isolation are important [9]; the other five rows (loss, bandwidth, incast, ECMP, link failure) are our assessment *(assumption)*.
-No demo run: the class is studied in theory. *Assumption:* what holds for frontend loss and queueing applies per hop.
+Tail latency критична [8]; base latency та isolation важливі [9]; решта п'ять рядків (loss, bandwidth, incast, ECMP, link failure) — наша оцінка *(припущення)*.
+Демо-прогонів немає: клас вивчено теоретично. *Припущення:* те, що справджується для loss і queueing у frontend, діє на кожному hop.
 
-## 2. What to do when evaluating a network
+## 2. Що робити, оцінюючи мережу
 
-1. **State requirements in scale-free form first** (share of line rate, loss fraction, p99/p50, fan-in, isolation ratio). Absolute
-   numbers from the sources (400 Gbit/s per GPU, µs RTT) do not transfer to another network. *Fact:* we could reproduce only
-   the ratios.
-2. **Measure a clean baseline before applying any condition, and keep it.** A constant fault (delay) is invisible to a
-   baseline taken after it is applied: our delay run read "no bottleneck" until the baseline of a clean run was used.
-3. **Do not read a rising RTT as a network problem when the link is saturated.** A full link builds a queue on its own, so the saturation check has to come first.
-   It works only if the stated capacity is what the path really delivers: on our second machine a 1 Gbit/s shaper gave
-   less, and the queue was blamed on the network.
-4. **Distrust single readings near a threshold.** On an unchanged clean network one run crossed the CPU threshold by chance.
-   Require a condition to hold across repetitions.
-5. **Check which interface carries the load.** MPI on UCX spread traffic over the management network and doubled the reported
-   bandwidth until it was pinned to the data interface.
-6. **For loss, look at the tail, not the mean.** Under 1 % loss the median request latency moved by less than a factor of two
-   while the p99 grew about a hundredfold or more.
+1. **Спершу формулюйте вимоги в scale-free формі** (частка line rate, частка втрат, p99/p50, fan-in, isolation ratio).
+   Абсолютні числа з джерел (400 Gbit/s на GPU, RTT у µs) на іншу мережу не переносяться. *Факт:* ми змогли відтворити
+   лише відношення.
+2. **Зніміть чистий baseline до того, як вносити будь-яку умову, і збережіть його.** Постійний fault (delay) невидимий
+   для baseline, знятого після його внесення: наш прогін із delay давав «no bottleneck», поки не взяли baseline чистого
+   прогону.
+3. **Не читайте ріст RTT як проблему мережі, коли лінк насичений.** Повний лінк сам будує чергу, тому перевірка
+   насичення має йти першою. Вона працює лише тоді, коли вказана capacity — це те, що шлях справді віддає: на нашій
+   другій машині shaper 1 Gbit/s давав менше, і чергу списали на мережу.
+4. **Не довіряйте поодиноким значенням біля порогу.** На незмінній чистій мережі один прогін випадково перетнув поріг
+   CPU. Вимагайте, щоб умова трималася в повторах.
+5. **Перевіряйте, яким інтерфейсом іде навантаження.** MPI на UCX розкидав трафік і на management-мережу та подвоїв
+   заявлений bandwidth, доки його не прив'язали до data-інтерфейсу.
+6. **Для втрат дивіться на хвіст, а не на середнє.** При 1 % втрат медіанна latency запиту змінилася менш ніж удвічі, а
+   p99 виріс приблизно у сто разів чи більше.
 
-## 3. What this project cannot answer
+## 3. На що цей проєкт відповісти не може
 
-- Whether a network meets the lossless-transport requirement of RoCE training (no RDMA, PFC or 400G here).
-- Path balance and link failure (no per-link counters, no failure profile): both are *critical* for AI/HPC.
-- Isolation: the runs showed no contention, and the shaper holds the link rate only approximately.
-- Any numeric SLA for tail latency, base latency and isolation: the sources give measured ranges, not thresholds.
+- Чи виконує мережа вимогу lossless transport для RoCE-навчання (тут немає RDMA, PFC чи 400G).
+- Path balance і link failure (немає per-link лічильників і профілю відмови): обидві *критичні* для AI/HPC.
+- Isolation: прогони не показали конкуренції, а shaper тримає швидкість лінка лише приблизно.
+- Будь-який числовий SLA для tail latency, base latency та isolation: джерела дають виміряні діапазони, а не пороги.
 - Cloud-native workloads.
