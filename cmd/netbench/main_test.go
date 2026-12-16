@@ -65,3 +65,19 @@ func TestAnalyzeBaselineFlag(t *testing.T) {
 		t.Errorf("missing baseline run: exit %d, want 1", code)
 	}
 }
+
+func TestCompareCmd(t *testing.T) {
+	var out, errb bytes.Buffer
+	base := "../../testdata/runs/"
+	if code := run([]string{"compare", base + "mixed-ai-alone", base + "mixed-frontend-alone", base + "mixed-ai-frontend"}, &out, &errb); code != 0 {
+		t.Fatalf("exit %d: %s", code, errb.String())
+	}
+	for _, want := range []string{"isolation ratio", "MPI latency", "request p99"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("output lacks %q:\n%s", want, out.String())
+		}
+	}
+	if code := run([]string{"compare", base + "mixed-ai-frontend"}, &out, &errb); code != 2 {
+		t.Errorf("one directory: exit %d, want 2", code)
+	}
+}

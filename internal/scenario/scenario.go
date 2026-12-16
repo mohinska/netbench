@@ -92,6 +92,9 @@ type Step struct {
 	// Bench and Size pick the OSU benchmark of an osu flow and its message size in bytes (0 = the benchmark's default).
 	Bench string `yaml:"bench"`
 	Size  int    `yaml:"size"`
+	// Iterations overrides the OSU iteration count (0 = the benchmark's default), to keep a benchmark running
+	// as long as the other flows of a mixed step.
+	Iterations int `yaml:"iterations"`
 }
 
 var rateRE = regexp.MustCompile(`^[1-9][0-9]*[KMG]?$`)
@@ -197,8 +200,8 @@ func (s *Scenario) Validate() error {
 		if s.usesGenerator("osu") && !OSUBenchmarks[st.Bench] {
 			bad("steps[%d].bench: %q is not an OSU benchmark here (osu_latency, osu_bw, osu_alltoall)", i, st.Bench)
 		}
-		if st.Size < 0 {
-			bad("steps[%d].size: must be >= 0", i)
+		if st.Size < 0 || st.Iterations < 0 {
+			bad("steps[%d].size and iterations: must be >= 0", i)
 		}
 		if st.RPS == 0 && s.usesGenerator("wrk2") {
 			bad("steps[%d].rps: required when a flow uses wrk2", i)

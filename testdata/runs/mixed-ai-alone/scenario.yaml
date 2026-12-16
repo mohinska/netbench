@@ -1,0 +1,20 @@
+# AI/HPC alone: 64 KiB all-to-all between h1 and h4 (the reference for mixed-ai-frontend and mixed-ai-storage).
+name: mixed-ai-alone
+generator: osu
+
+hosts:
+  h1: {ssh: clab-netbench-h1, ip: 10.0.1.2}
+  h2: {ssh: clab-netbench-h2, ip: 10.0.2.2}
+  h3: {ssh: clab-netbench-h3, ip: 10.0.3.2}
+  h4: {ssh: clab-netbench-h4, ip: 10.0.4.2}
+
+flows:
+  - {from: h1, to: h4, generator: osu}
+
+steps: # streams = wrk2 connections and iperf3 -P; rps for wrk2; bench and iterations for OSU
+  - {streams: 10, rps: 2000, bench: osu_alltoall, iterations: 20000}
+
+capacity: 1G
+duration: 15s
+warmup: 3s
+baseline_duration: 8s

@@ -90,7 +90,7 @@ func TestStepName(t *testing.T) {
 }
 
 func TestLoadScenarios(t *testing.T) {
-	for _, f := range []string{"iperf3-streams", "iperf3-incast", "demo-loss", "http-tail", "osu-sync", "cpu-saturation", "bandwidth-limit"} {
+	for _, f := range []string{"iperf3-streams", "iperf3-incast", "demo-loss", "http-tail", "osu-sync", "mixed-ai-alone", "mixed-frontend-alone", "mixed-storage-alone", "mixed-ai-frontend", "mixed-ai-storage", "cpu-saturation", "bandwidth-limit"} {
 		if _, err := Load("../../scenarios/" + f + ".yaml"); err != nil {
 			t.Errorf("%s: %v", f, err)
 		}
