@@ -49,6 +49,15 @@ type Stat struct {
 	N    int     `json:"n"`
 }
 
+// HTTPLatency is the request latency of the slowest wrk2 client of a step.
+type HTTPLatency struct {
+	P50Ms float64 `json:"p50_ms"`
+	P95Ms float64 `json:"p95_ms,omitempty"`
+	P99Ms float64 `json:"p99_ms"`
+	Ratio float64 `json:"p99_over_p50"` // the scale-free tail measure of docs/traffic-profiles.md
+	RPS   float64 `json:"requests_per_sec"`
+}
+
 type Check struct {
 	Rule     string `json:"rule"`
 	Status   Status `json:"status"`
@@ -62,6 +71,7 @@ type Step struct {
 	Streams       int             `json:"streams"`
 	Nodes         int             `json:"nodes,omitempty"` // 0 = all flows
 	ThroughputBps float64         `json:"throughput_bps"`  // sum over sending hosts
+	HTTP          *HTTPLatency    `json:"http,omitempty"`  // only when a wrk2 flow ran
 	Stats         map[string]Stat `json:"stats"`
 	Checks        []Check         `json:"checks"`
 	Verdict       string          `json:"verdict"`
@@ -115,6 +125,15 @@ func Analyze(r *scenario.Run) Verdict {
 		st := Step{Name: s.Name, Streams: s.Streams, Nodes: s.Nodes, Stats: summarize(s.Metrics)}
 		for _, t := range s.Tool {
 			st.ThroughputBps += t.ThroughputBps
+			if t.LatP50Ms != nil && t.LatP99Ms != nil && (st.HTTP == nil || *t.LatP99Ms > st.HTTP.P99Ms) {
+				st.HTTP = &HTTPLatency{P50Ms: *t.LatP50Ms, P99Ms: *t.LatP99Ms, RPS: t.RequestsPerSec}
+				if *t.LatP50Ms > 0 {
+					st.HTTP.Ratio = *t.LatP99Ms / *t.LatP50Ms
+				}
+				if t.LatP95Ms != nil {
+					st.HTTP.P95Ms = *t.LatP95Ms
+				}
+			}
 		}
 		net := networkRule(st.Stats, v.Baseline)
 		bw := bandwidthRule(st.ThroughputBps, capacity)

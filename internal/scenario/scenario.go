@@ -69,6 +69,16 @@ type Host struct {
 type Flow struct {
 	From string `yaml:"from"`
 	To   string `yaml:"to"`
+	// Generator overrides the scenario's generator for this flow, so one step can mix workloads.
+	Generator string `yaml:"generator"`
+}
+
+// GeneratorOf is the generator of flow f: its own, or the scenario's.
+func (s *Scenario) GeneratorOf(f Flow) string {
+	if f.Generator != "" {
+		return f.Generator
+	}
+	return s.Generator
 }
 
 // Step is one load level of a stepped run.
@@ -77,12 +87,14 @@ type Step struct {
 	// Nodes is how many of the flows run in this step (the first N of Scenario.Flows); 0 = all of them.
 	// With several senders into one receiver it is the fan-in of an incast.
 	Nodes int `yaml:"nodes"`
+	// RPS is the request rate of wrk2 flows (wrk2 -R); Streams is then the number of connections.
+	RPS int `yaml:"rps"`
 }
 
 var rateRE = regexp.MustCompile(`^[1-9][0-9]*[KMG]?$`)
 
 // generators known to the runner. ponytail: osu etc. are added with their runners (T13).
-var generators = map[string]bool{"iperf3": true}
+var generators = map[string]bool{"iperf3": true, "wrk2": true}
 
 // Load reads and validates a scenario file.
 func Load(path string) (*Scenario, error) {
@@ -112,6 +124,15 @@ func Parse(data []byte) (*Scenario, error) {
 		return nil, err
 	}
 	return &s, nil
+}
+
+func (s *Scenario) usesGenerator(g string) bool {
+	for _, f := range s.Flows {
+		if s.GeneratorOf(f) == g {
+			return true
+		}
+	}
+	return false
 }
 
 // Validate reports every problem found, each naming its field.
@@ -145,6 +166,9 @@ func (s *Scenario) Validate() error {
 			bad("flows[%d].from: host %q already sends in flows[%d]", i, f.From, j)
 		}
 		sender[f.From] = i
+		if f.Generator != "" && !generators[f.Generator] {
+			bad("flows[%d].generator: %q is not supported", i, f.Generator)
+		}
 		for field, host := range map[string]string{"from": f.From, "to": f.To} {
 			if _, ok := s.Hosts[host]; !ok {
 				bad("flows[%d].%s: unknown host %q", i, field, host)
@@ -160,6 +184,12 @@ func (s *Scenario) Validate() error {
 	for i, st := range s.Steps {
 		if st.Streams <= 0 {
 			bad("steps[%d].streams: must be > 0", i)
+		}
+		if st.RPS < 0 {
+			bad("steps[%d].rps: must be >= 0", i)
+		}
+		if st.RPS == 0 && s.usesGenerator("wrk2") {
+			bad("steps[%d].rps: required when a flow uses wrk2", i)
 		}
 		if st.Nodes < 0 || st.Nodes > len(s.Flows) {
 			bad("steps[%d].nodes: must be between 0 and the number of flows (%d)", i, len(s.Flows))

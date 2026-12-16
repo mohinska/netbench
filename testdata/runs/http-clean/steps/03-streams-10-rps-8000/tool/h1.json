@@ -1,0 +1,8 @@
+{
+  "throughput_bps": 146213437.44,
+  "lat_p99_ms": 1.82,
+  "retransmits": 0,
+  "lat_p50_ms": 0.88,
+  "lat_p95_ms": 1.583,
+  "requests_per_sec": 7987.1
+}

@@ -56,6 +56,7 @@ type fake struct {
 	errOut      []byte
 	metrics     []byte // what a stopped agent hands back
 	failAgentOn string // ssh target whose agent start fails
+	wrk2        []byte // what wrk2 prints
 }
 
 func (f *fake) exec(_ context.Context, target, cmd string) ([]byte, error) {
@@ -70,6 +71,10 @@ func (f *fake) exec(_ context.Context, target, cmd string) ([]byte, error) {
 		return []byte("4242\n"), nil
 	case strings.Contains(cmd, "kill -TERM 4242"):
 		return f.metrics, nil
+	case strings.HasPrefix(cmd, "wrk2 "):
+		return f.wrk2, nil
+	case strings.Contains(cmd, "nginx -c"):
+		return nil, nil
 	case !strings.Contains(cmd, "iperf3 -c"):
 		return nil, nil
 	}
@@ -312,5 +317,75 @@ func TestStressRunsAlongsideTheFlows(t *testing.T) {
 	}
 	if got := f.count("ssh-h1: stress-ng --cpu 4 --timeout 10s"); got != 2 { // once per step
 		t.Errorf("stress-ng ran %d times, want 2: %q", got, f.calls)
+	}
+}
+
+func TestParseWrk2(t *testing.T) {
+	data, err := os.ReadFile("testdata/wrk2.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := ParseWrk2(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.LatP50Ms == nil || *r.LatP50Ms != 1.02 || r.LatP99Ms == nil || *r.LatP99Ms != 2.27 {
+		t.Errorf("p50/p99: %+v", r)
+	}
+	if r.LatP95Ms == nil || *r.LatP95Ms != 1.935 {
+		t.Errorf("p95 = %v, want the spectrum row at 0.95 (1.935)", r.LatP95Ms)
+	}
+	if r.RequestsPerSec != 996.08 || r.ThroughputBps < 1.8e7 || r.ThroughputBps > 1.85e7 { // 2.17 MB/s × 1024² × 8
+		t.Errorf("rate/throughput: %+v", r)
+	}
+}
+
+func TestParseWrk2Errors(t *testing.T) {
+	for _, c := range []struct{ name, out string }{
+		{"refused", "unable to connect to 10.0.4.2:8080 Connection refused\n"},
+		{"non-2xx", "Running 5s test\n  Latency Distribution\n 50.000%  1ms\n 99.000%  2ms\nRequests/sec: 10\nNon-2xx or 3xx responses: 12\n"},
+		{"empty", ""},
+	} {
+		if _, err := ParseWrk2([]byte(c.out)); err == nil {
+			t.Errorf("%s: no error", c.name)
+		}
+	}
+}
+
+func TestWrk2FlowStartsNginxAndRunsTheClient(t *testing.T) {
+	sc, err := scenario.Parse([]byte(`
+name: http
+generator: wrk2
+hosts:
+  h1: {ssh: ssh-h1, ip: 10.0.1.2}
+  h4: {ssh: ssh-h4, ip: 10.0.4.2}
+flows:
+  - {from: h1, to: h4}
+steps:
+  - {streams: 10, rps: 1000}
+  - {streams: 10, rps: 2000}
+duration: 10s
+warmup: 3s
+baseline_duration: 5s
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := newFake(t)
+	f.wrk2, _ = os.ReadFile("testdata/wrk2.txt")
+	dir := t.TempDir()
+	if err := RunSteps(context.Background(), f.exec, sc, dir); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.count("ssh-h4: sh -c 'kill -0"); got != 2 {
+		t.Errorf("nginx started %d times, want 2 (once per step): %q", got, f.calls)
+	}
+	for _, want := range []string{"ssh-h1: wrk2 -t1 -c10 -d10s -R1000 --latency http://10.0.4.2:8080/", "ssh-h1: wrk2 -t1 -c10 -d10s -R2000 --latency http://10.0.4.2:8080/"} {
+		if f.count(want) != 1 {
+			t.Errorf("%q not run once: %q", want, f.calls)
+		}
+	}
+	if _, err := os.Stat(scenario.ToolPath(dir, "02-streams-10-rps-2000", "h1")); err != nil {
+		t.Error(err)
 	}
 }

@@ -29,6 +29,10 @@ type ToolResult struct {
 	LatMeanMs     *float64 `json:"lat_mean_ms,omitempty"`
 	LatP99Ms      *float64 `json:"lat_p99_ms,omitempty"`
 	Retransmits   int      `json:"retransmits"`
+	// wrk2 only: request latency percentiles and the request rate it achieved.
+	LatP50Ms       *float64 `json:"lat_p50_ms,omitempty"`
+	LatP95Ms       *float64 `json:"lat_p95_ms,omitempty"`
+	RequestsPerSec float64  `json:"requests_per_sec,omitempty"`
 }
 
 // Sample is one metric reading, one JSON object per line.
@@ -48,6 +52,7 @@ type StepResult struct {
 	Name    string // directory name, see StepName
 	Streams int
 	Nodes   int                   // 0 = all flows
+	RPS     int                   // 0 = not a wrk2 step
 	Tool    map[string]ToolResult // by host
 	Metrics map[string][]Sample   // by host
 }
@@ -65,6 +70,9 @@ func StepName(i int, s Step) string {
 	n := fmt.Sprintf("%02d-streams-%d", i+1, s.Streams)
 	if s.Nodes > 0 {
 		n += fmt.Sprintf("-nodes-%d", s.Nodes)
+	}
+	if s.RPS > 0 {
+		n += fmt.Sprintf("-rps-%d", s.RPS)
 	}
 	return n
 }
@@ -118,7 +126,7 @@ func LoadRun(dir string) (*Run, error) {
 		if err != nil {
 			return nil, fmt.Errorf("step %s: %w", name, err)
 		}
-		r.Steps = append(r.Steps, StepResult{Name: name, Streams: st.Streams, Nodes: st.Nodes, Tool: tool, Metrics: metrics})
+		r.Steps = append(r.Steps, StepResult{Name: name, Streams: st.Streams, Nodes: st.Nodes, RPS: st.RPS, Tool: tool, Metrics: metrics})
 	}
 	return r, nil
 }

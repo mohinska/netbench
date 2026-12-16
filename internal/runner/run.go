@@ -94,7 +94,7 @@ func runStep(ctx context.Context, ex Exec, sc *scenario.Scenario, step string, s
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			errs[k] = runFlow(sctx, ex, sc, k, f, st.Streams, runDir, step)
+			errs[k] = runFlow(sctx, ex, sc, k, f, st, runDir, step)
 		}()
 	}
 	wg.Wait()
@@ -104,9 +104,50 @@ func runStep(ctx context.Context, ex Exec, sc *scenario.Scenario, step string, s
 	return nil
 }
 
-// runFlow starts an iperf3 server on the receiver, runs the client on the sender and stores the result.
+// runFlow runs one flow with its generator and stores the result under steps/<step>/.
+func runFlow(ctx context.Context, ex Exec, sc *scenario.Scenario, k int, f scenario.Flow, st scenario.Step, runDir, step string) error {
+	switch g := sc.GeneratorOf(f); g {
+	case "iperf3":
+		return runIperf3(ctx, ex, sc, k, f, st.Streams, runDir, step)
+	case "wrk2":
+		return runWrk2(ctx, ex, sc, f, st, runDir, step)
+	default:
+		return fmt.Errorf("%s -> %s: generator %q has no runner", f.From, f.To, g)
+	}
+}
+
+// runWrk2 makes sure nginx runs on the receiver, then drives it from the sender at the step's request rate.
+func runWrk2(ctx context.Context, ex Exec, sc *scenario.Scenario, f scenario.Flow, st scenario.Step, runDir, step string) error {
+	from, to := sc.Hosts[f.From], sc.Hosts[f.To]
+	if out, err := ex(ctx, to.SSH, nginxUp); err != nil {
+		return fmt.Errorf("%s -> %s: start nginx on %s: %w: %s", f.From, f.To, f.To, err, bytes.TrimSpace(out))
+	}
+	out, err := ex(ctx, from.SSH, wrk2Cmd(to.IP, st.Streams, st.RPS, int(sc.Duration/time.Second)))
+	if err != nil {
+		return fmt.Errorf("%s -> %s: wrk2: %w: %s", f.From, f.To, err, bytes.TrimSpace(out))
+	}
+	res, err := ParseWrk2(out)
+	if err != nil {
+		return fmt.Errorf("%s -> %s: %w", f.From, f.To, err)
+	}
+	return saveResult(runDir, step, f.From, out, res)
+}
+
+// saveResult writes the generator's own output (raw/) and the parsed result (tool/) of the sending host.
+func saveResult(runDir, step, host string, raw []byte, res scenario.ToolResult) error {
+	path := filepath.Join(runDir, "steps", step, "raw", host+".json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(path, raw, 0o644); err != nil {
+		return err
+	}
+	return scenario.WriteJSON(scenario.ToolPath(runDir, step, host), res)
+}
+
+// runIperf3 starts an iperf3 server on the receiver, runs the client on the sender and stores the result.
 // Each flow has its own port, so several senders can target one receiver (incast).
-func runFlow(ctx context.Context, ex Exec, sc *scenario.Scenario, k int, f scenario.Flow, streams int, runDir, step string) error {
+func runIperf3(ctx context.Context, ex Exec, sc *scenario.Scenario, k int, f scenario.Flow, streams int, runDir, step string) error {
 	from, to := sc.Hosts[f.From], sc.Hosts[f.To]
 	port := basePort + k
 
@@ -153,12 +194,5 @@ func runFlow(ctx context.Context, ex Exec, sc *scenario.Scenario, k int, f scena
 	if err != nil {
 		return fmt.Errorf("%s -> %s: %w", f.From, f.To, err)
 	}
-	raw := filepath.Join(runDir, "steps", step, "raw", f.From+".json")
-	if err := os.MkdirAll(filepath.Dir(raw), 0o755); err != nil {
-		return err
-	}
-	if err := os.WriteFile(raw, out, 0o644); err != nil {
-		return err
-	}
-	return scenario.WriteJSON(scenario.ToolPath(runDir, step, f.From), res)
+	return saveResult(runDir, step, f.From, out, res)
 }

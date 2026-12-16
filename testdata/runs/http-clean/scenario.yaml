@@ -1,0 +1,21 @@
+# Frontend HTTP load: wrk2 h1 -> nginx on h4 (2 KB answers), the request rate stepped up.
+# Requirements (docs/traffic-profiles.md): tail latency (p99/p50 per step) and, under `lossy.sh`, loss.
+name: http-tail
+generator: wrk2
+
+hosts:
+  h1: {ssh: clab-netbench-h1, ip: 10.0.1.2}
+  h4: {ssh: clab-netbench-h4, ip: 10.0.4.2}
+
+flows:
+  - {from: h1, to: h4}
+
+steps: # streams = connections
+  - {streams: 10, rps: 500}
+  - {streams: 10, rps: 2000}
+  - {streams: 10, rps: 8000}
+
+capacity: 1G
+duration: 15s
+warmup: 3s
+baseline_duration: 8s
