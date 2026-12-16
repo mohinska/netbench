@@ -80,7 +80,7 @@ measurements, benchmark results.
 
 | Tool | Role |
 |---|---|
-| OSU Micro-Benchmarks + MPI (MVAPICH) | AI/HPC-like traffic: latency, bandwidth, all-to-all |
+| OSU Micro-Benchmarks + MPI (MPICH) | AI/HPC-like traffic: latency, bandwidth, all-to-all |
 | wrk2 | HTTP load at a fixed rate, latency p50/p95/p99 |
 | iperf3 | TCP throughput, parallel flows, background and storage-like traffic, retransmits |
 | ping | RTT under load, measured separately from iperf3 |
