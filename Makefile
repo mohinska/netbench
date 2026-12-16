@@ -11,7 +11,8 @@ testbed-image:
 	docker build -t netbench-host testbed/images/host
 
 testbed-up: testbed-image
-	[ -f testbed/.ssh/id_ed25519 ] || ssh-keygen -q -t ed25519 -N "" -f testbed/.ssh/id_ed25519
+	mkdir -p testbed/.ssh
+	[ -f testbed/.ssh/id_ed25519 ] ||ssh-keygen -q -t ed25519 -N "" -f testbed/.ssh/id_ed25519
 	containerlab deploy -t testbed/topology.clab.yml --reconfigure
 
 testbed-down:

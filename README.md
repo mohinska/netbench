@@ -1,4 +1,32 @@
-# Data Center Network Traffic Profiles and Testing
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/logo-dark.svg">
+    <img src="docs/img/logo-light.svg" alt="netbench" width="420">
+  </picture>
+</h1>
+
+<p align="center">
+  <b>Data Center Network Traffic Profiles and Testing.</b><br>
+  What data center workloads need from the network, and how much of it can be checked from the end hosts.
+</p>
+
+<p align="center">
+  <a href="docs/proposal.md"><img src="https://img.shields.io/badge/Есе-читати-2962FF?style=for-the-badge&logo=readdotcv&logoColor=white" alt="Есе"></a>
+  <a href="https://docs.google.com/presentation/d/1izi_l7UTY0jyZlwaZx6capNtuTNxQqoQkeKX__L-kFE/edit?usp=sharing"><img src="https://img.shields.io/badge/Презентація-Google_Slides-FBBC04?style=for-the-badge&logo=googleslides&logoColor=white" alt="Презентація"></a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Go-1.26%2B-00add8?logo=go&logoColor=white" alt="Go 1.26+">
+  <img src="https://img.shields.io/badge/platform-Linux-333333?logo=linux&logoColor=white" alt="Linux">
+  <img src="https://img.shields.io/badge/testbed-containerlab_+_FRR-5c4ee5" alt="containerlab and FRR">
+  <img src="https://img.shields.io/badge/status-proof_of_concept-orange" alt="Proof of concept">
+</p>
+
+<p align="center">
+  <b>Docs</b>: <a href="docs/traffic-profiles.md">Requirements</a> · <a href="docs/tools.md">Tools</a> · <a href="docs/test-matrix.md">Test matrix</a> · <a href="testbed/README.md">Testbed</a>
+  &nbsp;|&nbsp; <b>Results</b>: <a href="docs/results/validation.md">Validation</a> · <a href="docs/results/experiments.md">Experiments</a>
+  &nbsp;|&nbsp; <a href="docs/recommendations.md">Recommendations</a>
+</p>
 
 Research into what typical data center workloads need from the network: their traffic profiles and the network
 requirements (SLA) that follow from them, the tools that reproduce them, and a demo utility, `netbench`, that
@@ -22,11 +50,6 @@ The network is treated as a **black box**. The point of the project is not to bu
 the real need: what each workload class requires from the network. Those requirements are what lets people
 decide how to build, test and evaluate a data center network. The PoC only demonstrates how some of them can
 be checked from end-host metrics.
-
-> [!IMPORTANT]
-> **Goal.** Define what the main data center workloads require from the network (traffic profiles and SLA-style
-> requirements), choose tools that reproduce them, and demonstrate with a PoC that some requirements and network
-> bottlenecks can be detected from end-host metrics.
 
 ## Network requirements
 
@@ -266,3 +289,13 @@ results/              # measurement output (gitignored)
 | [docs/recommendations.md](docs/recommendations.md) | Which requirements to check first and how, facts vs assumptions |
 | [tasks/plan.md](tasks/plan.md) | Implementation plan: architecture, phases, risks |
 | [tasks/todo.md](tasks/todo.md) | Task list with acceptance criteria |
+
+## Quick start
+
+```sh
+make testbed-up testbed-push                      # leaf-spine of 10 containers (Linux)
+testbed/profiles/clean.sh                         # all links 1 Gbit/s
+bin/netbench run scenarios/demo-loss.yaml         # clean network: no bottleneck
+testbed/profiles/lossy.sh 1                       # add 1 % loss on the uplinks
+bin/netbench run scenarios/demo-loss.yaml         # now the verdict is: network
+```
