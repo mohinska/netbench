@@ -44,7 +44,56 @@ ssh -i testbed/.ssh/id_ed25519 -o StrictHostKeyChecking=no root@clab-netbench-h1
 The metric agent is the same `netbench` binary: after `make build`, `make testbed-push` copies it into the
 running hosts (`docker cp`). `netbench run` starts `netbench agent` on every host over SSH.
 
-macOS: run everything inside a Linux VM (OrbStack / Docker Desktop with a Linux VM); containerlab does not run natively.
+## Run (macOS)
+
+containerlab does not run natively on macOS, so everything runs inside a Linux machine of
+[OrbStack](https://orbstack.dev). These steps were run on Apple Silicon (Ubuntu 26.04, arm64); Docker Desktop was not
+tried. Clone the repository on the Mac: the machine sees it under the same `/Users/...` path.
+
+On the Mac, create the machine once and enter it. Allow the folder access that macOS may ask OrbStack for,
+otherwise reading the repository from the machine hangs.
+
+```sh
+orb create ubuntu:resolute netbench
+orb -m netbench
+```
+
+Inside the machine, install Docker and containerlab once:
+
+```sh
+sudo apt-get update && sudo apt-get install -y docker.io docker-buildx make curl
+sudo systemctl enable --now docker
+cd ~
+base=https://github.com/srl-labs/containerlab/releases/download/v0.83.0
+deb=containerlab_0.83.0_linux_arm64.deb
+curl -fLO $base/$deb && curl -fLO $base/checksums.txt && sha256sum -c --ignore-missing checksums.txt
+sudo apt-get install -y ./$deb
+sudo usermod -aG docker,clab_admins $USER
+exit                   # log in again so that the new groups apply
+```
+
+On the Mac, in the repository, build the binary (the machine has no Go):
+
+```sh
+make build
+```
+
+Then enter the machine again (`orb -m netbench`), go to the repository and deploy:
+
+```sh
+docker pull quay.io/frrouting/frr:10.7.1
+make testbed-up
+for n in 1 2 3 4 5 6; do docker cp bin/netbench clab-netbench-h$n:/usr/local/bin/netbench; done  # testbed-push needs Go
+```
+
+Demo: the same network without and with loss.
+
+```sh
+testbed/profiles/clean.sh   && bin/netbench run scenarios/demo-loss.yaml   # no bottleneck found
+testbed/profiles/lossy.sh 1 && bin/netbench run scenarios/demo-loss.yaml   # network is the bottleneck
+```
+
+To stop: `make testbed-down`, `exit`, then `orb stop netbench` on the Mac. The images are kept.
 
 ## Link profiles
 
