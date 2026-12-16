@@ -1,0 +1,19 @@
+# Bandwidth limit: one flow h1 -> h4 under `UPLINK_RATE=200mbit sh testbed/profiles/oversub.sh`.
+# Expect: the link is saturated (throughput close to the 200 Mbit/s capacity), not "network".
+name: bandwidth-limit
+generator: iperf3
+
+hosts:
+  h1: {ssh: clab-netbench-h1, ip: 10.0.1.2}
+  h4: {ssh: clab-netbench-h4, ip: 10.0.4.2}
+
+flows:
+  - {from: h1, to: h4}
+
+steps:
+  - {streams: 1}
+
+capacity: 200M
+duration: 12s
+warmup: 3s
+baseline_duration: 8s
