@@ -120,7 +120,7 @@ Go-типи YAML-сценарію (хости, генератор, параме�
 - Залежності: T3, T4, T5. Обсяг: S
 
 ### ✅ Checkpoint 1
-- [ ] `make build && make test` зелені в обох
+- [x] `make build && make test` зелені в обох — у Марини перевірено; у Назара працює (зі слів Марини)
 - [x] T6 відтворюється з нуля за `testbed/README.md` — піднято на Mac (OrbStack), `demo-loss.yaml`: чиста мережа → no bottleneck, 1 % втрат → network
 - [ ] Рев'ю обома; топологію зафіксовано (testbed/README.md)
 
