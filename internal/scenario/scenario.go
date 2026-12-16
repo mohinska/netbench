@@ -89,12 +89,18 @@ type Step struct {
 	Nodes int `yaml:"nodes"`
 	// RPS is the request rate of wrk2 flows (wrk2 -R); Streams is then the number of connections.
 	RPS int `yaml:"rps"`
+	// Bench and Size pick the OSU benchmark of an osu flow and its message size in bytes (0 = the benchmark's default).
+	Bench string `yaml:"bench"`
+	Size  int    `yaml:"size"`
 }
 
 var rateRE = regexp.MustCompile(`^[1-9][0-9]*[KMG]?$`)
 
 // generators known to the runner. ponytail: osu etc. are added with their runners (T13).
-var generators = map[string]bool{"iperf3": true, "wrk2": true}
+var generators = map[string]bool{"iperf3": true, "wrk2": true, "osu": true}
+
+// OSUBenchmarks are the benchmarks a step of an osu flow can name.
+var OSUBenchmarks = map[string]bool{"osu_latency": true, "osu_bw": true, "osu_alltoall": true}
 
 // Load reads and validates a scenario file.
 func Load(path string) (*Scenario, error) {
@@ -187,6 +193,12 @@ func (s *Scenario) Validate() error {
 		}
 		if st.RPS < 0 {
 			bad("steps[%d].rps: must be >= 0", i)
+		}
+		if s.usesGenerator("osu") && !OSUBenchmarks[st.Bench] {
+			bad("steps[%d].bench: %q is not an OSU benchmark here (osu_latency, osu_bw, osu_alltoall)", i, st.Bench)
+		}
+		if st.Size < 0 {
+			bad("steps[%d].size: must be >= 0", i)
 		}
 		if st.RPS == 0 && s.usesGenerator("wrk2") {
 			bad("steps[%d].rps: required when a flow uses wrk2", i)

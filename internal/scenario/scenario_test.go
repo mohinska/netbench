@@ -54,6 +54,7 @@ func TestParseInvalid(t *testing.T) {
 		{"too many nodes", "- {streams: 1}", "- {streams: 1, nodes: 2}", "steps[0].nodes"},
 		{"stress on unknown host", "baseline_duration: 5s", "baseline_duration: 5s\nstress: {host: h9, cpu: 2}", "stress.host"},
 		{"stress without cpus", "baseline_duration: 5s", "baseline_duration: 5s\nstress: {host: h1, cpu: 0}", "stress.cpu"},
+		{"osu without a benchmark", "generator: iperf3", "generator: osu", "bench"},
 		{"no baseline", "baseline_duration: 5s", "baseline_duration: 0s", "baseline_duration"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -89,7 +90,7 @@ func TestStepName(t *testing.T) {
 }
 
 func TestLoadScenarios(t *testing.T) {
-	for _, f := range []string{"iperf3-streams", "iperf3-incast", "demo-loss", "http-tail", "cpu-saturation", "bandwidth-limit"} {
+	for _, f := range []string{"iperf3-streams", "iperf3-incast", "demo-loss", "http-tail", "osu-sync", "cpu-saturation", "bandwidth-limit"} {
 		if _, err := Load("../../scenarios/" + f + ".yaml"); err != nil {
 			t.Errorf("%s: %v", f, err)
 		}

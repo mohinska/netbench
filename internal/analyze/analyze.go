@@ -4,6 +4,7 @@ package analyze
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -69,9 +70,11 @@ type Check struct {
 type Step struct {
 	Name          string          `json:"name"`
 	Streams       int             `json:"streams"`
-	Nodes         int             `json:"nodes,omitempty"` // 0 = all flows
-	ThroughputBps float64         `json:"throughput_bps"`  // sum over sending hosts
-	HTTP          *HTTPLatency    `json:"http,omitempty"`  // only when a wrk2 flow ran
+	Nodes         int             `json:"nodes,omitempty"`       // 0 = all flows
+	ThroughputBps float64         `json:"throughput_bps"`        // sum over sending hosts
+	HTTP          *HTTPLatency    `json:"http,omitempty"`        // only when a wrk2 flow ran
+	Bench         string          `json:"bench,omitempty"`       // OSU benchmark of the step
+	LatMeanMs     float64         `json:"lat_mean_ms,omitempty"` // slowest host, for OSU latency benchmarks
 	Stats         map[string]Stat `json:"stats"`
 	Checks        []Check         `json:"checks"`
 	Verdict       string          `json:"verdict"`
@@ -122,9 +125,12 @@ func Analyze(r *scenario.Run) Verdict {
 	capacity := r.Scenario.CapacityBps()
 	checked := false
 	for i, s := range r.Steps {
-		st := Step{Name: s.Name, Streams: s.Streams, Nodes: s.Nodes, Stats: summarize(s.Metrics)}
+		st := Step{Name: s.Name, Streams: s.Streams, Nodes: s.Nodes, Bench: s.Bench, Stats: summarize(s.Metrics)}
 		for _, t := range s.Tool {
 			st.ThroughputBps += t.ThroughputBps
+			if t.LatMeanMs != nil && s.Bench != "" && *t.LatMeanMs > st.LatMeanMs {
+				st.LatMeanMs = *t.LatMeanMs
+			}
 			if t.LatP50Ms != nil && t.LatP99Ms != nil && (st.HTTP == nil || *t.LatP99Ms > st.HTTP.P99Ms) {
 				st.HTTP = &HTTPLatency{P50Ms: *t.LatP50Ms, P99Ms: *t.LatP99Ms, RPS: t.RequestsPerSec}
 				if *t.LatP50Ms > 0 {
@@ -135,9 +141,17 @@ func Analyze(r *scenario.Run) Verdict {
 				}
 			}
 		}
-		net := networkRule(st.Stats, v.Baseline)
+		netStats := st.Stats
+		if s.Bench != "" { // MPI polls for messages: its busy core must not excuse a network symptom
+			netStats = maps.Clone(st.Stats)
+			delete(netStats, "cpu_busy_pct_max")
+		}
+		net := networkRule(netStats, v.Baseline)
 		bw := bandwidthRule(st.ThroughputBps, capacity)
 		cpu := cpuRule(st.Stats)
+		if s.Bench != "" { // MPI polls for messages, so a core at 100 % says nothing about a CPU limit
+			cpu = Check{Rule: ruleCPU, Status: NotChecked, Evidence: "MPI busy-polls: a busy core is not a CPU limit"}
+		}
 		var scale Check
 		if i == 0 {
 			scale = Check{Rule: ruleScaling, Status: NotChecked, Evidence: "first step: nothing to compare with"}

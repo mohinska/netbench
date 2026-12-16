@@ -289,3 +289,34 @@ func TestHTTPTailUnderLoss(t *testing.T) {
 		t.Error("report lacks the request latency table")
 	}
 }
+
+// Real runs of scenarios/osu-sync.yaml: clean, and under a 5 ms delay on the uplinks (one-way latency +10 ms).
+// MPI busy-polls, so a core at 100 % is neither a CPU verdict nor an excuse for a network symptom.
+func TestOSUDelayNeedsACleanBaseline(t *testing.T) {
+	clean, delayed := load(t, "osu-clean"), load(t, "osu-delay")
+	lat := func(r *scenario.Run, i int) float64 { return Analyze(r).Steps[i].LatMeanMs * 1000 } // µs
+	if c, d := lat(clean, 0), lat(delayed, 0); c > 50 || d < 9000 || d > 11000 {
+		t.Errorf("osu_latency: clean %.1f µs, delayed %.1f µs; want a few µs and about 10000", c, d)
+	}
+	for _, s := range Analyze(delayed).Steps[:2] {
+		if s.Verdict != AnswerNone { // delay is in the run's own baseline
+			t.Errorf("own baseline, %s: %q, want %q", s.Name, s.Verdict, AnswerNone)
+		}
+	}
+	delayed.Baseline = clean.Baseline
+	for _, s := range Analyze(delayed).Steps[:2] {
+		if s.Verdict != AnswerNetwork {
+			t.Errorf("clean baseline, %s: %q, want %q (MPI polling must not hide it)", s.Name, s.Verdict, AnswerNetwork)
+		}
+	}
+	if got := Analyze(delayed).Steps[2].Verdict; got != AnswerBandwidth {
+		t.Errorf("osu_bw: %q, want %q", got, AnswerBandwidth)
+	}
+	out := t.TempDir()
+	if err := Write(out, delayed, Analyze(delayed)); err != nil {
+		t.Fatal(err)
+	}
+	if rep, _ := os.ReadFile(filepath.Join(out, "report.md")); !strings.Contains(string(rep), "## MPI benchmarks by step") {
+		t.Error("report lacks the MPI table")
+	}
+}
