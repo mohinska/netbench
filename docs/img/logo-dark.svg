@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 96" width="420" height="96" role="img" aria-label="netbench">
+  <g stroke="#6ea8ff" stroke-width="3"><line x1="34" y1="24" x2="34" y2="72"/><line x1="34" y1="24" x2="86" y2="72"/><line x1="86" y1="24" x2="34" y2="72"/><line x1="86" y1="24" x2="86" y2="72"/></g>
+  <g fill="#6ea8ff"><circle cx="34" cy="24" r="10"/><circle cx="86" cy="24" r="10"/><circle cx="34" cy="72" r="10"/><circle cx="86" cy="72" r="10"/></g>
+  <text x="124" y="68" fill="#f0f6fc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="54" font-weight="700">netbench</text>
+</svg>

@@ -185,7 +185,7 @@ Go-типи YAML-сценарію (хости, генератор, параме�
 - Перевірка: вручну на testbed. Залежності: T11, T12. Обсяг: M
 
 ### ✅ Checkpoint 4
-- [ ] Обидві змішані пари дають звіт «окремо vs разом»
+- [x] Обидві змішані пари дають звіт «окремо vs разом»
 
 ---
 
@@ -209,7 +209,7 @@ Go-типи YAML-сценарію (хости, генератор, параме�
 
 ### ✅ Checkpoint 5 — фінал
 - [ ] `make build && make test` зелені; демо відтворюється за `testbed/README.md`
-- [ ] У `docs/`: traffic-profiles, tools, test-matrix, results, recommendations
+- [x] У `docs/`: traffic-profiles, tools, test-matrix, results, recommendations
 - [ ] Фінальне рев'ю обома
 
 ---
