@@ -11,8 +11,8 @@
 </p>
 
 <p align="center">
-  <a href="docs/proposal.md"><img src="https://img.shields.io/badge/Есе-читати-2962FF?style=for-the-badge&logo=readdotcv&logoColor=white" alt="Есе"></a>
-  <a href="https://docs.google.com/presentation/d/1izi_l7UTY0jyZlwaZx6capNtuTNxQqoQkeKX__L-kFE/edit?usp=sharing"><img src="https://img.shields.io/badge/Презентація-Google_Slides-FBBC04?style=for-the-badge&logo=googleslides&logoColor=white" alt="Презентація"></a>
+  <a href="docs/proposal.md"><img src="https://img.shields.io/badge/Есе-читати-2962FF?logo=readdotcv&logoColor=white" alt="Есе"></a>
+  <a href="https://docs.google.com/presentation/d/1izi_l7UTY0jyZlwaZx6capNtuTNxQqoQkeKX__L-kFE/edit?usp=sharing"><img src="https://img.shields.io/badge/Презентація-Google_Slides-FBBC04?logo=googleslides&logoColor=white" alt="Презентація"></a>
 </p>
 
 <p align="center">
