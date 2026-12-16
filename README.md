@@ -7,7 +7,7 @@
 
 <p align="center">
   <b>Data Center Network Traffic Profiles and Testing.</b><br>
-  What data center workloads need from the network, and how much of it can be checked from the end hosts.
+  Що навантаженням дата-центру потрібно від мережі і скільки з цього можна перевірити з кінцевих хостів.
 </p>
 
 <p align="center">
@@ -23,76 +23,77 @@
 </p>
 
 <p align="center">
-  <b>Docs</b>: <a href="docs/traffic-profiles.md">Requirements</a> · <a href="docs/tools.md">Tools</a> · <a href="docs/test-matrix.md">Test matrix</a> · <a href="testbed/README.md">Testbed</a>
-  &nbsp;|&nbsp; <b>Results</b>: <a href="docs/results/validation.md">Validation</a> · <a href="docs/results/experiments.md">Experiments</a>
-  &nbsp;|&nbsp; <a href="docs/recommendations.md">Recommendations</a>
+  <b>Документи</b>: <a href="docs/traffic-profiles.md">Вимоги</a> · <a href="docs/tools.md">Інструменти</a> · <a href="docs/test-matrix.md">Матриця тестів</a> · <a href="testbed/README.md">Testbed</a>
+  &nbsp;|&nbsp; <b>Результати</b>: <a href="docs/results/validation.md">Валідація</a> · <a href="docs/results/experiments.md">Експерименти</a>
+  &nbsp;|&nbsp; <a href="docs/recommendations.md">Рекомендації</a>
 </p>
 
-Research into what typical data center workloads need from the network: their traffic profiles and the network
-requirements (SLA) that follow from them, the tools that reproduce them, and a demo utility, `netbench`, that
-shows how some of these requirements and network bottlenecks can be checked from host-side metrics.
+Дослідження того, що типовим workloads дата-центру потрібно від мережі: їхні traffic profiles і вимоги до мережі
+(SLA), що з них випливають, інструменти, які їх відтворюють, та демо-утиліта `netbench`, яка показує, як частину цих
+вимог і вузьких місць мережі можна перевірити за метриками хостів.
 
-## Team
+## Команда
 
-| | Name | GitHub | Owns |
+| | Ім'я | GitHub | Відповідає за |
 |:-:|---|---|---|
-| <img src="https://github.com/mohinska.png?size=80" width="48" alt="mohinska"/> | Maryna Ohinska | [@mohinska](https://github.com/mohinska) | Traffic profiles and network requirements (frontend, cloud-native) · traffic generator analysis · test scenarios · documentation · PoC analysis module · MPI testing |
-| <img src="https://github.com/partum55.png?size=80" width="48" alt="partum55"/> | Nazar Mykhailyshchuk | [@partum55](https://github.com/partum55) | Network requirements (AI/HPC, storage) · testbed · traffic generator integration · metric collection · bottleneck detection · profile research · experiments |
-| | Together | | Methodology · mixed workloads · PoC calibration · experiments · result analysis |
+| <img src="https://github.com/mohinska.png?size=80" width="48" alt="mohinska"/> | Maryna Ohinska | [@mohinska](https://github.com/mohinska) | Traffic profiles і вимоги до мережі (frontend, cloud-native) · аналіз генераторів трафіку · тестові сценарії · документація · модуль аналізу PoC · тестування MPI |
+| <img src="https://github.com/partum55.png?size=80" width="48" alt="partum55"/> | Nazar Mykhailyshchuk | [@partum55](https://github.com/partum55) | Вимоги до мережі (AI/HPC, storage) · testbed · інтеграція генераторів трафіку · збір метрик · виявлення bottleneck · дослідження profiles · експерименти |
+| | Разом | | Методологія · mixed workloads · калібрування PoC · експерименти · аналіз результатів |
 
-## Results
+## Результати
 
-Requirements of four workload classes (AI/HPC, frontend, distributed storage, cloud-native) are the main result:
-[class × requirement matrix with sources](docs/traffic-profiles.md). What the demo could check:
+Головний результат — вимоги чотирьох класів workload (AI/HPC, frontend, distributed storage, cloud-native):
+[матриця клас × вимога з джерелами](docs/traffic-profiles.md). Що змогло перевірити демо:
 
-| Claim | Outcome |
+| Твердження | Підсумок |
 |---|---|
-| 1 % loss detaches the HTTP tail from the median | confirmed, repeated on two machines |
-| Loss, bandwidth limit, delay and busy CPU get the expected verdict | confirmed in 5 repetitions |
-| A saturated 1 Gbit/s link is recognised | **not on every machine**: it read as "network" on one of two |
-| Incast collapses goodput on a small buffer | not reproduced with up to 5 senders |
-| Isolation between workloads | inconclusive |
-| ECMP, link failure, tail of a collective | not measured |
+| 1 % втрат відриває HTTP-хвіст від медіани | підтверджено, повторено на двох машинах |
+| Loss, bandwidth limit, delay і зайнятий CPU дають очікуваний verdict | підтверджено в 5 повторах |
+| Насичений лінк 1 Gbit/s розпізнається | **не на кожній машині**: на одній із двох прочитано як «network» |
+| Incast валить goodput на малому буфері | не відтворено з до 5 відправниками |
+| Isolation між workloads | непереконливо |
+| ECMP, link failure, хвіст collective | не виміряно |
 
-Details: [results at a glance](docs/results/experiments.md#1-результати-одним-поглядом) · [validation](docs/results/validation.md) · [recommendations](docs/recommendations.md).
+Деталі: [результати одним поглядом](docs/results/experiments.md#1-результати-одним-поглядом) · [валідація](docs/results/validation.md) · [рекомендації](docs/recommendations.md).
 
 ## netbench
 
-A demo, not a product. It runs a scenario over SSH, records a baseline with no load, steps up the load, samples host
-metrics and names the first limit that shows: bandwidth, host CPU or network. A verdict is a symptom, not a root cause.
+Демо, а не продукт. Запускає сценарій по SSH, записує baseline без навантаження, покроково піднімає навантаження, знімає
+метрики хостів і називає перше обмеження, що проявилося: bandwidth, CPU хоста чи мережа. Verdict — це симптом, а не
+першопричина.
 
-![netbench run: seven stages](docs/img/pipeline.png)
+![netbench run: сім етапів](docs/img/pipeline.png)
 
-The preflight stage in the picture is not implemented: `make testbed-push` copies the binary to the hosts.
-Commands: `netbench run`, `analyze [--baseline <run>]`, `compare`, `agent` (started by `run`).
+Етап preflight зі схеми не реалізований: `make testbed-push` копіює бінарник на хости.
+Команди: `netbench run`, `analyze [--baseline <run>]`, `compare`, `agent` (його запускає `run`).
 
-## Quick start
+## Швидкий старт
 
 ```sh
-make testbed-up testbed-push                      # leaf-spine of 10 containers (Linux)
-testbed/profiles/clean.sh                         # all links 1 Gbit/s
-bin/netbench run scenarios/demo-loss.yaml         # clean network: no bottleneck
-testbed/profiles/lossy.sh 1                       # add 1 % loss on the uplinks
-bin/netbench run scenarios/demo-loss.yaml         # now the verdict is: network
+make testbed-up testbed-push                      # leaf-spine з 10 контейнерів (Linux)
+testbed/profiles/clean.sh                         # усі лінки 1 Gbit/s
+bin/netbench run scenarios/demo-loss.yaml         # чиста мережа: no bottleneck
+testbed/profiles/lossy.sh 1                       # додати 1 % втрат на uplinks
+bin/netbench run scenarios/demo-loss.yaml         # тепер verdict: network
 ```
 
-Linux, Go 1.26+, Docker and containerlab; on macOS run it in a Linux VM ([testbed/README.md](testbed/README.md)).
-Tests: `make test`. Re-analyse a stored run without a testbed: copy it from `testdata/runs/` and run
-`go run ./cmd/netbench analyze <copy>`.
+Потрібні Linux, Go 1.26+, Docker і containerlab; на macOS запускайте в Linux VM ([testbed/README.md](testbed/README.md)).
+Тести: `make test`. Переаналізувати збережений прогін без testbed: скопіюйте його з `testdata/runs/` і виконайте
+`go run ./cmd/netbench analyze <копія>`.
 
-## Limitations
+## Обмеження
 
-A virtual 1 Gbit/s network on one CPU: only scale-free results carry over to real hardware. No GPU or RDMA, no
-switch-side metrics, cloud-native in theory only.
+Віртуальна мережа 1 Gbit/s на одному CPU: на справжнє залізо переносяться лише scale-free результати. Немає GPU та RDMA,
+немає метрик комутаторів, cloud-native лише в теорії.
 
 ## Deliverables
 
-- [x] Network requirements (SLA) with sources: [traffic-profiles.md](docs/traffic-profiles.md)
-- [x] Traffic profile taxonomy: [traffic-profiles.md](docs/traffic-profiles.md)
-- [x] Tool comparison matrix: [tools.md](docs/tools.md)
-- [x] Test scenario matrix: [test-matrix.md](docs/test-matrix.md)
-- [x] PoC utility (demo): `cmd/`, `internal/`, `scenarios/`, [testbed](testbed/README.md)
-- [x] Experimental reports and validation: [experiments.md](docs/results/experiments.md), [validation.md](docs/results/validation.md)
-- [x] Recommendations: [recommendations.md](docs/recommendations.md)
+- [x] Вимоги до мережі (SLA) з джерелами: [traffic-profiles.md](docs/traffic-profiles.md)
+- [x] Таксономія traffic profiles: [traffic-profiles.md](docs/traffic-profiles.md)
+- [x] Матриця порівняння інструментів: [tools.md](docs/tools.md)
+- [x] Матриця тестових сценаріїв: [test-matrix.md](docs/test-matrix.md)
+- [x] PoC-утиліта (демо): `cmd/`, `internal/`, `scenarios/`, [testbed](testbed/README.md)
+- [x] Експериментальні звіти та валідація: [experiments.md](docs/results/experiments.md), [validation.md](docs/results/validation.md)
+- [x] Рекомендації: [recommendations.md](docs/recommendations.md)
 
-Also: [proposal (UA)](docs/proposal.md) · [task list](tasks/todo.md).
+Також: [proposal](docs/proposal.md) · [список задач](tasks/todo.md).
