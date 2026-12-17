@@ -102,6 +102,7 @@ To stop: `make testbed-down`, `exit`, then `orb stop netbench` on the Mac. The i
 | Script | Effect |
 |---|---|
 | `profiles/clean.sh` | All links 1 Gbit, no loss. Leaf oversubscription 3:2 |
+| `profiles/delay.sh [ms]` | `clean` plus fixed delay on every leaf–spine link end (default 5 ms, so RTT grows by ~4× this value) |
 | `profiles/oversub.sh` | Uplinks 500 Mbit → 3:1 (`UPLINK_RATE=…` to change) |
 | `profiles/lossy.sh [loss%]` | `clean` plus random loss on every leaf–spine link end (default 1 %, end-to-end about twice that) |
 | `profiles/smallbuf.sh [latency]` | `clean` plus a shorter queue on the port towards h4, for incast (20ms ≈ 2.75 MB, 0.1ms ≈ 270 KB) |

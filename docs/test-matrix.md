@@ -39,6 +39,7 @@
 
 | Requirement | Traffic pattern | Інструмент | Метрики | Очікуваний результат | Стан і сценарій |
 |---|---|---|---|---|---|
+| Base latency | Request/response 2 КБ на чистій мережі, помірний rate | wrk2 | p50 | Близький до idle RTT плюс обробка сервера | прогнано: `http-tail` (clean, 500 req/s) |
 | Tail latency and jitter | Request/response 2 КБ, сталий rate, 3 кроки | wrk2 | p50/p95/p99, p99/p50 | p99/p50 ≤ 3 на чистій мережі *(припущення)* | прогнано: `http-tail` |
 | Loss and reordering | Те саме під 1 % втрат | wrk2 + `lossy.sh 1` | p99/p50 | Хвіст відривається до retransmission timeout (≥ 200 мс) [3] | прогнано: `http-tail` + `lossy.sh 1` |
 | Burst / incast | Fan-out запиту на N серверів, відповіді разом | wrk2 + агрегатор | p99 проти N | p99 не росте стрибком з N | план: потрібен сервіс-агрегатор |
@@ -50,6 +51,7 @@
 | Requirement | Traffic pattern | Інструмент | Метрики | Очікуваний результат | Стан і сценарій |
 |---|---|---|---|---|---|
 | Bandwidth | Паралельні bulk-передачі | iperf3 -P | Throughput / capacity | ≥ 90 % capacity | прогнано: `iperf3-streams` |
+| Base latency | Малі read/write операції через storage-мережу | fio / `rados bench` + ping | p50 | Мережа додає лише µs–sub-ms до шляху сховища | план: потрібне сховище |
 | Burst / incast | Synchronized striped read: N→1 | iperf3 (наближення) | Goodput проти N, retransmits | Без колапсу; [6] бачив колапс після ≈ 7 серверів | частково: `iperf3-incast` + `smallbuf.sh`, без synchronized reads |
 | Loss and reordering | Bulk під 1 % втрат | iperf3 + ping | Retransmits, goodput | Втрати видно як retransmits | частково: `demo-loss` + `lossy.sh 1` |
 | Tail latency | Читання блоку з N серверів | fio / `rados bench` | p99 часу операції | Час блоку близький до байти / line rate | план: потрібне сховище |
@@ -63,7 +65,9 @@
 | Base latency (hop) | Один RPC між двома сервісами | wrk2 | p50 | Мережа — менша частина часу hop [9] | частково: `http-tail` (один hop) |
 | Tail latency and jitter | Call graph із fan-out і глибиною | DeathStarBench + wrk2 | p99 наскрізь проти fan-out | p99 росте з fan-out [8]; ціль — межа SLA запиту | план: потрібен DeathStarBench, 6 хостів і спільний CPU замалі |
 | Loss and reordering | RPC під 1 % втрат | wrk2 + `lossy.sh 1` | p99/p50 | Як у frontend: таймаут додається до хвоста | частково: `http-tail` + `lossy.sh 1` |
+| Burst / incast | Паралельні RPC-відповіді (fan-out) до сервісу-агрегатора | DeathStarBench + wrk2 | p99 проти fan-out | Без стрибка таймаутів від черг агрегатора | план: потрібен DeathStarBench |
 | Isolation | RPC поряд з bulk | wrk2 + iperf3 | Isolation ratio p99 | ≥ 0,5 *(припущення)* | прогнано: `oversub-frontend-storage`, req/s ×0.17, p99 4 мс → 50 с (поправка wrk2 на coordinated omission) — **ціль не досягнута** (FIFO-черга без QoS) |
+| Link failure | Call graph RPC під час відмови uplink | DeathStarBench / wrk2 + відмова uplink | p99, error rate | Немає відмов запитів; хвіст обмежений часом reroute | план: відмову виміряно лише на TCP flows |
 
 ## 5. Virtualized applications
 

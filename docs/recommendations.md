@@ -36,7 +36,7 @@
 | 2 | Tail latency collective | Найповільніший flow задає тривалість кроку [4]; у публічних хмарах хвіст далеко від медіани [15] | `osu-sync.yaml`; для P99/P50 потрібні дані по ітераціях, яких OSU не друкує | Факт щодо механізму; **числового target у прочитаних джерелах немає** |
 | 3 | Burst / incast і path balance | Мікросплески AlltoAll і кілька великих flows, що хешуються на той самий лінк [4][5] | `iperf3-incast.yaml`, `testbed/ecmp.py` | Факт (джерела). Колапсу не показано; перекіс ECMP **відтворено** |
 | 4 | Bandwidth і link failure | Near line rate під час bursts; access-лінки в продакшні відмовляють щомісяця [5] | `iperf3-streams.yaml`, `bandwidth-limit.yaml`, `testbed/failover.py` | Факт (джерела); bandwidth перевірено на 1 Gbit/s, відмову виміряно |
-| 5 | Isolation | Трафік навчання має йти власною fabric [4][5]; інші задачі на спільній HPC-мережі сильно змінюють час виконання [12] | `mixed-ai-storage.yaml`, `netbench compare` | Факт щодо дизайну; **наші прогони непереконливі** (черга росла, але жоден workload не втратив throughput чи MPI latency) |
+| 5 | Isolation | Трафік навчання має йти власною fabric [4][5]; інші задачі на спільній HPC-мережі сильно змінюють час виконання [12] | `mixed-ai-storage.yaml`, `netbench compare`; `testbed/mixed.py` (`oversub-ai-storage`) | Факт щодо дизайну; прогін на access-лінку (`mixed-ai-storage`) непереконливий, але під oversubscription (`oversub-ai-storage`, 3 повтори) у спільній FIFO-черзі MPI latency зросла ×5.4 (ratio 0.19) поряд із bulk (0.98) |
 
 ### Frontend / HTTP (мета: p99 latency запиту)
 
@@ -45,7 +45,7 @@
 | 1 | Loss and reordering | Коротка відповідь — це кілька пакетів, тому одна втрата означає таймаут, набагато довший за дедлайн [3] | `http-tail.yaml` + `lossy.sh 1` | **Факт, відтворено** на двох машинах ([results](results/experiments.md#1-результати-одним-поглядом)) |
 | 2 | Tail latency | Жорсткі task-дедлайни всередині SLA запиту [3]; fan-out перетворює рідкісний повільний сервер на частий повільний запит [8] | `http-tail.yaml` (p99/p50 на кожному rate) | Факт (джерела); виміряти можна, значення SLA для порівняння немає |
 | 3 | Burst / incast | Навіть малі відповіді від багатьох workers губляться, коли long flows тримають чергу [3] | не тестувалось (один клієнт wrk2) | Факт (джерела) |
-| 4 | Isolation | Короткі flows не мають стояти в черзі за bulk flows [3] | `mixed-ai-frontend.yaml` | Факт щодо механізму; наші прогони непереконливі |
+| 4 | Isolation | Короткі flows не мають стояти в черзі за bulk flows [3] | `mixed-ai-frontend.yaml`; `testbed/mixed.py` (`oversub-frontend-storage`, `oversub-ai-frontend`) | Факт щодо механізму; на access-лінку (`mixed-*`) прогони непереконливі, під oversubscription `oversub-ai-frontend` зберіг ratio p99 1.00, а `oversub-frontend-storage` на спільній FIFO-черзі впав з 2000 до 336 req/s (ratio 0.17, p99 4 мс → 50 с із поправкою wrk2 на coordinated omission) |
 
 ### Distributed storage (мета: goodput без колапсу)
 
@@ -58,7 +58,7 @@
 ### Cloud-native (мета: хвіст наскрізного запиту)
 
 Tail latency критична [8]; base latency та isolation важливі [9]; решта п'ять рядків (loss, bandwidth, incast, ECMP, link failure) — наша оцінка *(припущення)*.
-Демо-прогонів немає: клас вивчено теоретично. *Припущення:* те, що справджується для loss і queueing у frontend, діє на кожному hop.
+Нативних прогонів мікросервісів (call graphs) немає: клас вивчено теоретично, а на testbed один HTTP-сервіс (`http-tail`, `oversub-frontend-storage`) служить наближенням для одного RPC hop, втрат і конкуренції з bulk. *Припущення:* те, що справджується для loss і queueing у frontend, діє на кожному hop.
 
 ### Virtualized applications (мета: передбачувана performance кожної VM)
 

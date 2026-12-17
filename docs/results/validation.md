@@ -74,4 +74,4 @@ containerlab, збережений як fixture у `testdata/runs/<run>` (пер
   retransmits.
 - **CPU як справжнє обмеження.** `stress-ng` тут не сповільнює iperf3 (fair scheduler, а на 1 Gbit/s потрібно менше
   одного ядра). Прогін показує, що симптом виявляється, а не що CPU обмежує throughput.
-- **Isolation і MPI.** Mixed та OSU прогони не повторювались.
+- **Isolation і MPI.** Одиничний `osu-sync` та access-link прогони `mixed-*` не повторювались; сценарії під oversubscription (`oversub-*` у `testbed/mixed.py`, включно з OSU all-to-all) прогнано по 3 повтори на умову ([experiments.md](experiments.md#6-mixed-workloads-під-oversubscription-testbedmixedpy)).
