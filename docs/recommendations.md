@@ -97,4 +97,4 @@ Tail latency критична [8]; base latency та isolation важливі [9
 - Чи виконує мережа вимогу lossless transport для RoCE-навчання (тут немає RDMA, PFC чи 400G).
 - Як поводяться ECMP і відмова на апаратних комутаторах: тут hashing і reroute виконує ядро Linux та FRR.
 - Будь-який числовий SLA для tail latency, base latency та isolation: джерела дають виміряні діапазони, а не пороги.
-- Cloud-native та virtualized workloads: тести для них описані, але не виконані.
+- Cloud-native на реальному call graph (DeathStarBench) і virtualized (гіпервізор, noisy neighbor, live migration): ці тести описані, але не виконані; для cloud-native прогнано лише ingress-частину (`http-tail`, `oversub-frontend-storage`).
