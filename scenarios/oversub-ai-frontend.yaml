@@ -1,0 +1,22 @@
+# Together: AI/HPC (OSU all-to-all, 64 KiB) h1 -> h4; frontend (wrk2 on h5, nginx on h2: responses cross leaf1 -> leaf2 like the bulk).
+# Uplinks are the bottleneck: UPLINK_RATE=200mbit testbed/profiles/oversub.sh. Driven by testbed/mixed.py.
+name: oversub-ai-frontend
+generator: osu
+
+hosts:
+  h1: {ssh: clab-netbench-h1, ip: 10.0.1.2}
+  h2: {ssh: clab-netbench-h2, ip: 10.0.2.2}
+  h4: {ssh: clab-netbench-h4, ip: 10.0.4.2}
+  h5: {ssh: clab-netbench-h5, ip: 10.0.5.2}
+
+flows:
+  - {from: h1, to: h4, generator: osu}
+  - {from: h5, to: h2, generator: wrk2}
+
+steps: # streams = wrk2 connections and iperf3 -P; rps for wrk2; bench and iterations for OSU
+  - {streams: 10, rps: 2000, bench: osu_alltoall, iterations: 1000}
+
+capacity: 400M
+duration: 60s
+warmup: 3s
+baseline_duration: 8s

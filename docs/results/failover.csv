@@ -1,0 +1,7 @@
+mode,rep,reroute_s,affected_flows_of_8,max_stall_s,gbit_s_before,gbit_s_during_failure
+down,1,0.03,0,0.2,0.779,0.752
+down,2,0.02,0,0.2,0.768,0.752
+down,3,0.03,0,0.2,0.767,0.754
+blackhole,1,8.30,6,13.7,0.772,0.733
+blackhole,2,6.83,5,13.5,0.763,0.735
+blackhole,3,8.38,7,13.8,0.790,0.731

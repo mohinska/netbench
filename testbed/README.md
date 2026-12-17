@@ -112,6 +112,20 @@ run, 11 runs per repetition); `testbed/bench-summary.py` turns the runs into `do
 Calibration: if CPU of the Docker host or a router limits iperf3 at 1 Gbit, lower the rate (`RATE=500mbit profiles/clean.sh`)
 so that the network, not CPU, is the bottleneck.
 
+## Load balancing, failure and mixed experiments
+
+Run from the repository root inside the lab machine, after the binary is in the hosts. Each script applies its own link
+profile, restores `clean` at the end and prints CSV (needs `python3`).
+
+```sh
+testbed/ecmp.py     > docs/results/ecmp.csv           # split over leaf1 uplinks, 1-8 flows, both hash policies (~4 min)
+testbed/failover.py > docs/results/failover.csv       # uplink down and silent blackhole under 8 flows (~5 min)
+testbed/mixed.py    > docs/results/mixed-oversub.csv  # oversubscribed mix, alone / pairs / all / one uplink (~35 min)
+```
+
+Keep the laptop awake while they run (lid open): a sleeping host stops the OrbStack machine. `mixed.py` discards a run
+that a sleep has interrupted and repeats it; the other two do not.
+
 ## Faults and knobs
 
 ```sh

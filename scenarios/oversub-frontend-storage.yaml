@@ -1,0 +1,22 @@
+# Together: frontend (wrk2 on h5, nginx on h2: responses cross leaf1 -> leaf2 like the bulk); storage-like bulk (iperf3) h3 -> h6.
+# Uplinks are the bottleneck: UPLINK_RATE=200mbit testbed/profiles/oversub.sh. Driven by testbed/mixed.py.
+name: oversub-frontend-storage
+generator: wrk2
+
+hosts:
+  h2: {ssh: clab-netbench-h2, ip: 10.0.2.2}
+  h3: {ssh: clab-netbench-h3, ip: 10.0.3.2}
+  h5: {ssh: clab-netbench-h5, ip: 10.0.5.2}
+  h6: {ssh: clab-netbench-h6, ip: 10.0.6.2}
+
+flows:
+  - {from: h5, to: h2, generator: wrk2}
+  - {from: h3, to: h6, generator: iperf3}
+
+steps: # streams = wrk2 connections and iperf3 -P; rps for wrk2; bench and iterations for OSU
+  - {streams: 10, rps: 2000, bench: osu_alltoall, iterations: 1000}
+
+capacity: 400M
+duration: 60s
+warmup: 3s
+baseline_duration: 8s
