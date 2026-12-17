@@ -1,7 +1,7 @@
 # Testbed
 
 Fixed leaf-spine topology in [containerlab](https://containerlab.dev): the "given network" of the project.
-Do not change it after Checkpoint 1, so results stay comparable. Diagram: `docs/img/topology.png`.
+Do not change it, so results stay comparable. Diagram: `docs/img/topology.png`.
 
 ```
         spine1 (AS 65000)    spine2 (AS 65000)       FRR, eBGP, ECMP over both spines

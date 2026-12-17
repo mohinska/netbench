@@ -99,4 +99,4 @@ bin/netbench run scenarios/demo-loss.yaml         # тепер verdict: network
 - [x] Експериментальні звіти та валідація: [experiments.md](docs/results/experiments.md), [validation.md](docs/results/validation.md)
 - [x] Рекомендації: [recommendations.md](docs/recommendations.md)
 
-Також: [proposal](docs/proposal.md) · [список задач](tasks/todo.md).
+Також: [proposal](docs/proposal.md).

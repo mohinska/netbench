@@ -1,4 +1,4 @@
-# Експерименти (T15)
+# Експерименти
 
 Сценарії з [test-matrix.md](../test-matrix.md), одиночні та mixed, на testbed із containerlab (2 spine, 2 leaf,
 6 хостів, лінки 1 Gbit/s). Перші прогони (по одному на сценарій, Linux) збережені як fixtures у `testdata/runs/<run>`;
@@ -33,7 +33,7 @@
 | 8 | 0.99 | 7.3 | bandwidth |
 
 Уже один stream заповнює лінк 1 Gbit/s, тому додаткові streams додають лише queueing (RTT ×2.3). Це той випадок
-насичення, який прогін T6 помилково прочитав як проблему мережі.
+насичення, який перший прогін помилково прочитав як проблему мережі.
 
 ### Fan-in (`iperf3-incast`, `incast-clean`; clean)
 
@@ -88,7 +88,7 @@ Goodput не колапсує, бо нічого не відкидається.
 | `osu_bw`, 1 МіБ | 124.1 MB/s | 120.0 MB/s |
 
 `osu_bw` досягає 99 % від 1 Gbit/s (verdict bandwidth) в обох прогонах. Без `UCX_NET_DEVICES=eth1` той самий прогін
-показував 1.94 Gbit/s, бо половина байтів ішла через management-мережу; див. PR T11.
+показував 1.94 Gbit/s, бо половина байтів ішла через management-мережу.
 
 ### Loss, delay, bandwidth limit, CPU
 

@@ -52,7 +52,7 @@ func TestNetworkEvidenceHasNumbers(t *testing.T) {
 	}
 }
 
-// Real runs of scenarios/demo-loss.yaml on the testbed (T6): the clean profile and the lossy profile (1 %).
+// Real runs of scenarios/demo-loss.yaml on the testbed: the clean profile and the lossy profile (1 %).
 func TestDemoRuns(t *testing.T) {
 	clean := Analyze(load(t, "demo-clean"))
 	if clean.Answer != AnswerNone {
@@ -208,7 +208,7 @@ func TestSaturationIsNotNetwork(t *testing.T) {
 	}
 }
 
-// Real runs on the testbed (T9): a saturated link reads as bandwidth, whether it is 1 Gbit/s or a 200 Mbit/s tbf profile.
+// Real runs on the testbed: a saturated link reads as bandwidth, whether it is 1 Gbit/s or a 200 Mbit/s tbf profile.
 func TestSaturatedRunsAreBandwidth(t *testing.T) {
 	for _, name := range []string{"streams-clean", "bandwidth-limit", "incast-clean"} {
 		v := Analyze(load(t, name))

@@ -1,4 +1,4 @@
-# T6 demo: one capped flow h1 -> h4 across the spine. Run it on `clean` (expect: no bottleneck)
+# Demo: one capped flow h1 -> h4 across the spine. Run it on `clean` (expect: no bottleneck)
 # and on `lossy` (expect: network, Loss and reordering). Capped at 300 Mbit/s so the link never saturates
 # and the only thing that can move RTT or retransmits is the profile.
 name: demo-loss

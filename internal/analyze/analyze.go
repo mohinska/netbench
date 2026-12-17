@@ -33,7 +33,7 @@ const (
 	AnswerNotChecked = "not checked"
 )
 
-// Thresholds of all rules, relative to the baseline where possible. Starting values, not tuned: T14 only documents the spread.
+// Thresholds of all rules, relative to the baseline where possible. Starting values, not tuned: docs/results/validation.md documents the spread.
 var Thresholds = struct {
 	RTTRatio      float64 // step RTT p99 / baseline RTT p99
 	RetransPerSec float64 // step minus baseline, segments per second per host

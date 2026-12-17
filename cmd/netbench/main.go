@@ -56,7 +56,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 
 // runCmd loads a scenario, runs its steps on the testbed and prints what each host got.
-// ponytail: no preflight, no analysis yet (T6); the netbench binary must already be on the hosts (make testbed-push).
+// ponytail: no preflight; the netbench binary must already be on the hosts (make testbed-push).
 func runCmd(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(stderr)

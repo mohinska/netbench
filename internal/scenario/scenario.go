@@ -99,7 +99,7 @@ type Step struct {
 
 var rateRE = regexp.MustCompile(`^[1-9][0-9]*[KMG]?$`)
 
-// generators known to the runner. ponytail: osu etc. are added with their runners (T13).
+// generators known to the runner. ponytail: new generators are added together with their runners.
 var generators = map[string]bool{"iperf3": true, "wrk2": true, "osu": true}
 
 // OSUBenchmarks are the benchmarks a step of an osu flow can name.

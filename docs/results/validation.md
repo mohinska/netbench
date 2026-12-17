@@ -1,4 +1,4 @@
-# Валідація PoC (T14)
+# Валідація PoC
 
 Чи дає демо очікуваний verdict для умови, яку ми задали самі? Кожен рядок — справжній прогін на testbed із
 containerlab, збережений як fixture у `testdata/runs/<run>` (переаналізувати: `netbench analyze`). Пороги — це
@@ -15,8 +15,8 @@ containerlab, збережений як fixture у `testdata/runs/<run>` (пер
 | Network delay | `delay.sh 5`, той самий сценарій | network (RTT) | нічого з власним baseline прогону (delay уже в ньому); **network** з baseline чистого прогону (RTT p99 20.3 мс проти 0.17 мс) | `demo-delay` + `demo-clean` |
 | CPU saturation | `cpu-saturation.yaml`: `stress-ng --cpu 16` на відправнику, flow обмежений 300 Mbit/s | host cpu | **host cpu** (найзавантаженіше ядро 100 %, throughput 30 % capacity) | `cpu-saturation` |
 
-До правил T9 той самий необмежений сценарій на чистій мережі давав «network» (RTT p99 ×15–37 від queueing на
-1 Gbit/s). Правило насичення це виправило; див. PR T9.
+До правила насичення той самий необмежений сценарій на чистій мережі давав «network» (RTT p99 ×15–37 від queueing на
+1 Gbit/s). Правило насичення це виправило.
 
 ## Розкид чистого baseline
 
