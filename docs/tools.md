@@ -18,6 +18,7 @@
 | Інструмент | Що робить | Обмеження | Де використано |
 |---|---|---|---|
 | [tc netem](https://man7.org/linux/man-pages/man8/tc-netem.8.html) | Delay з jitter і correlation, loss (з correlation), duplication, corruption, reordering | Діє лише на egress, тому лінк обмежується з обох кінців (`testbed/profiles/lib.sh`); точність обмежена гранулярністю таймерів ядра | Контрольовані faults, валідація delay і loss |
+| `ip link set down`, `netem loss 100%` | Відмова лінка з втратою carrier і «тиха» відмова без неї | Відмовляє віртуальний veth, а не оптика чи порт комутатора | `testbed/failover.py`, `testbed/mixed.py` |
 | [tc tbf](https://man7.org/linux/man-pages/man8/tc-tbf.8.html) / [htb](https://man7.org/linux/man-pages/man8/tc-htb.8.html) | Обмеження bandwidth (tbf: одна швидкість на інтерфейс; htb: класи з окремими швидкостями) | Лише egress; розмір burst змінює короткочасну поведінку | Bandwidth limit, швидкості лінків testbed |
 
 ## Не використані
@@ -28,6 +29,19 @@
 | [fio](https://github.com/axboe/fio) по мережевому сховищу | Потребує storage-сервера (NFS, iSCSI чи Ceph) у testbed, а швидкість диска домішалася б до мережевих ефектів. Bulk flows iperf3 наближають мережеву сторону сховища. |
 | [netperf](https://github.com/HewlettPackard/netperf) | Перетинається з iperf3 (throughput), а також із ping та OSU (request-response latency). Один інструмент на задачу тримає парсери та звіти малими. |
 | [sockperf](https://github.com/Mellanox/sockperf) | Той самий перетин, що й у netperf: socket latency покривають ping та OSU. |
+
+## Як ці workloads бенчмаркають на практиці
+
+Номери джерел — зі списку в [traffic-profiles.md](traffic-profiles.md#джерела); опубліковані результати вимірювань
+наведені там у таблицях вимог.
+
+| Клас | Чим міряють | Що саме міряють | Заміна в цьому проєкті | Що заміна втрачає |
+|---|---|---|---|---|
+| AI/HPC | MLPerf Training, NCCL tests, OSU Micro-Benchmarks | Time to train; bus bandwidth і latency collectives | OSU поверх MPI, TCP | GPU, RDMA, lossless fabric |
+| Frontend / HTTP | wrk2 (сталий request rate); production-трейси partition/aggregate [3] | Percentiles latency під заданим навантаженням | wrk2 проти nginx | Fan-out на багато workers |
+| Distributed storage | `rados bench` у Ceph (write / seq / rand, за замовчуванням об’єкти 4 МБ і 16 потоків); fio; MLPerf Storage (чи встигає сховище годувати accelerators під час training) | Throughput і latency операцій сховища | iperf3 bulk | Реплікація, striped reads, диски |
+| Cloud-native | DeathStarBench, навантаження подає wrk2; [9] | Наскрізний tail latency call graph | wrk2 проти одного сервісу | Fan-out і глибина графа |
+| Virtualized apps | netperf між VM [21]; 4-байтні ping поверх TCP [20]; TCP/UDP throughput і Badabing [19]; SPECweb під live migration [22] | Throughput і latency між VM, noisy neighbor, downtime міграції | iperf3 і wrk2 між контейнерами | Гіпервізор, vSwitch, overlay, міграція |
 
 ## Наявні бенчмарки та системи діагностики
 
@@ -64,6 +78,11 @@
 - **MPI поверх TCP:** результати OSU показують communication pattern, а не RDMA-продуктивність MPI-бібліотеки.
 
 ## Джерела
+
+- DeathStarBench і wrk2: [Social Network README](https://github.com/delimitrou/DeathStarBench/blob/master/socialNetwork/README.md)
+- `rados bench`: [Ceph rados(8)](https://docs.ceph.com/en/latest/man/8/rados/)
+- fio: [README](https://github.com/axboe/fio/blob/master/README.rst)
+- MLPerf Storage: [сторінка MLCommons](https://mlcommons.org/benchmarks/storage/)
 
 - Multi-threading в iperf3 3.16: [ESnet iperf3 FAQ](https://software.es.net/iperf/faq.html),
   [ESnet release news](https://es.net/news-and-publications/esnet-news/2024/esnet-releases-new-version-of-iperf-network-performance-measurement-tool)

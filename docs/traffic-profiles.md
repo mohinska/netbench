@@ -1,10 +1,10 @@
 # Traffic profiles і вимоги навантажень дата-центру до мережі
 
-Цей документ описує чотири класи workload дата-центру: який у них трафік (*profile*) і що їм потрібно від мережі
+Цей документ описує п’ять класів workload дата-центру: який у них трафік (*profile*) і що їм потрібно від мережі
 (*requirements*, у формі SLA). Вимоги є головним результатом проєкту: з них побудовані матриця тестових сценаріїв
 та експерименти. PoC-утиліта лише показує, як частину з них можна перевірити за метриками хостів.
 
-Стан: структуру частини з вимогами погоджено, усі чотири класи заповнені за джерелами (прочитані нами напряму,
+Стан: структуру частини з вимогами погоджено, усі п’ять класів заповнені за джерелами (прочитані нами напряму,
 2026-12). Найслабша частина — cloud-native: для bandwidth, incast, ECMP і link failure жодне прочитане джерело не
 міряє мікросервіси напряму, тому в цих рядках наведено суміжні факти та нашу оцінку *(припущення)*. Число, для якого
 джерело не називає порогу, лишене як `TODO` або позначене як наше прочитання, а не вгадане. Частина з profiles
@@ -16,17 +16,30 @@ testbed» перед джерелами.
 Пріоритет: **критична** = порушення ламає мету workload; **важлива** = погіршує досягнення мети;
 `—` = не стосується або другорядна; `TODO` = ще не оцінена. Деталі, цільові значення та джерела — у розділах класів.
 
-| Requirement | AI/HPC backend | Frontend / HTTP | Distributed storage | Cloud-native |
-|---|---|---|---|---|
-| Мета | Час завершення ітерації | p99 latency запиту | Goodput без throughput collapse | Хвіст наскрізного запиту |
-| Bandwidth | **критична** | — | важлива | — *(припущення)* |
-| Base latency | важлива | важлива | важлива | важлива |
-| Tail latency and jitter | **критична** | **критична** | важлива | **критична** |
-| Loss and reordering | **критична** | **критична** | **критична** (synchronized reads) | важлива |
-| Burst / incast tolerance | **критична** | **критична** | **критична** | важлива *(припущення)* |
-| Path balance (ECMP) | **критична** | — | важлива | — *(припущення)* |
-| Isolation від іншого трафіку | важлива | **критична** | важлива | важлива |
-| Поведінка при link failure | **критична** | важлива *(припущення)* | важлива | важлива *(припущення)* |
+| Requirement | AI/HPC backend | Frontend / HTTP | Distributed storage | Cloud-native | Virtualized apps |
+|---|---|---|---|---|---|
+| Мета | Час завершення ітерації | p99 latency запиту | Goodput без throughput collapse | Хвіст наскрізного запиту | Передбачувана performance кожної VM |
+| Bandwidth | **критична** | — | важлива | — *(припущення)* | важлива |
+| Base latency | важлива | важлива | важлива | важлива | важлива |
+| Tail latency and jitter | **критична** | **критична** | важлива | **критична** | **критична** |
+| Loss and reordering | **критична** | **критична** | **критична** (synchronized reads) | важлива | важлива |
+| Burst / incast tolerance | **критична** | **критична** | **критична** | важлива *(припущення)* | важлива *(припущення)* |
+| Path balance (ECMP) | **критична** | — | важлива | — *(припущення)* | важлива |
+| Isolation від іншого трафіку | важлива | **критична** | важлива | важлива | **критична** |
+| Поведінка при link failure | **критична** | важлива *(припущення)* | важлива | важлива *(припущення)* | важлива *(припущення)* |
+
+## Класифікація трафіку
+
+`✓` — трафік класу має цю властивість; **mixed** — в одному класі одночасно є bulk-передачі та чутливий до latency
+трафік, тож ні throughput, ні latency самі по собі не описують його потреби.
+
+| Клас | East-West | North-South | Bandwidth-intensive | Latency-sensitive | Mixed |
+|---|---|---|---|---|---|
+| AI/HPC backend | ✓ [4] | — | ✓ [4][5] | ✓ крок чекає найповільнішу передачу [4] | ✓ |
+| Frontend / HTTP | ✓ до кешів [2] | ✓ запити користувачів [2] | — [2] | ✓ [3][8] | — |
+| Distributed storage | ✓ реплікація [7] | ✓ клієнтський трафік *(припущення)* | ✓ [7] | — throughput-oriented [3] | — |
+| Cloud-native | ✓ *(припущення)* | ✓ лише ingress *(припущення)* | — *(припущення)* | ✓ [8][9] | — |
+| Virtualized apps | ✓ між VM *(припущення)* | ✓ користувачі → VM *(припущення)* | ✓ live migration [22] | ✓ інтерактивні сервіси [22] | ✓ |
 
 ## Метод
 
@@ -91,19 +104,19 @@ tail/median, ступінь fan-in). Абсолютні значення (Gbit/s
 
 ## Зведення profiles
 
-| Вимір | AI/HPC backend | Frontend / HTTP | Distributed storage | Cloud-native |
-|---|---|---|---|---|
-| Direction | East-West [4] | North-South на вході, East-West до кешів за ним [2] | East-West (реплікація) + клієнтська сторона [7] | Переважно East-West *(припущення)* |
-| Pattern | All-to-all; ring / tree [4] | One-to-many fan-out, many-to-one відповіді [3] | One-to-many записи [7], many-to-one читання [6] | Деревоподібні call graphs [10] |
-| Flow count | Мало (низька ентропія) [4][5] | Багато: сотні peers одночасно [2] | Мало, великі *(припущення)* | Багато *(припущення)* |
-| Distribution | Concentrated, нерівномірно по ECMP-шляхах [4][5] | Uniform, load-balanced [2] | Concentrated усередині кластера сховища [2] | Hotspots [10] |
-| Time | Periodic, on-off bursts у масштабі мс [4][5] | Безперервно, без on-off [2] | Bursty *(припущення)* | Bursty *(припущення)* |
-| Transfer size | Long: 128–512 КБ на повідомлення NIC [4] | Short: запити 2–20 КБ [3] | Long: фонові flows 1–100 МБ [3] | Короткі RPC, heavy tail [17] |
-| Synchronization | Synchronized на кожній ітерації [4] | Async між користувачами, synchronized у межах запиту [3] | Synchronized striped reads [6] | Переважно RPC (76 %), 23 % асинхронно через message queues [10] |
-| Bandwidth | Near line-rate під час bursts [4][5] | Low на сервер [2] | High [7] | Low–moderate *(припущення)* |
-| Latency | Sensitive: крок чекає найповільнішу передачу [4] | Sensitive, tail latency [3][8] | Throughput-oriented [3] | Sensitive, fan-out підсилює хвіст [8][9] |
-| Loss | Sensitive: lossless fabric [4] | Sensitive: таймаути на коротких flows [3] | Tolerant у bulk, колапсує під incast [6] | Sensitive *(припущення)* |
-| Наш інструмент | OSU поверх MPI | wrk2 | iperf3 (наближення) | Теорія; wrk2 для ingress-частини |
+| Вимір | AI/HPC backend | Frontend / HTTP | Distributed storage | Cloud-native | Virtualized apps |
+|---|---|---|---|---|---|
+| Direction | East-West [4] | North-South на вході, East-West до кешів за ним [2] | East-West (реплікація) + клієнтська сторона [7] | Переважно East-West *(припущення)* | East-West між VM + North-South *(припущення)* |
+| Pattern | All-to-all; ring / tree [4] | One-to-many fan-out, many-to-one відповіді [3] | One-to-many записи [7], many-to-one читання [6] | Деревоподібні call graphs [10] | Залежить від застосунку у VM *(припущення)* |
+| Flow count | Мало (низька ентропія) [4][5] | Багато: сотні peers одночасно [2] | Мало, великі *(припущення)* | Багато *(припущення)* | Багато всередині; underlay бачить зовнішні headers тунелю [23] |
+| Distribution | Concentrated, нерівномірно по ECMP-шляхах [4][5] | Uniform, load-balanced [2] | Concentrated усередині кластера сховища [2] | Hotspots [10] | Багато VM на один NIC хоста [21] |
+| Time | Periodic, on-off bursts у масштабі мс [4][5] | Безперервно, без on-off [2] | Bursty *(припущення)* | Bursty *(припущення)* | Bursty *(припущення)* |
+| Transfer size | Long: 128–512 КБ на повідомлення NIC [4] | Short: запити 2–20 КБ [3] | Long: фонові flows 1–100 МБ [3] | Короткі RPC, heavy tail [17] | Mixed; live migration — сотні МБ [22] |
+| Synchronization | Synchronized на кожній ітерації [4] | Async між користувачами, synchronized у межах запиту [3] | Synchronized striped reads [6] | Переважно RPC (76 %), 23 % асинхронно через message queues [10] | Async між tenants *(припущення)* |
+| Bandwidth | Near line-rate під час bursts [4][5] | Low на сервер [2] | High [7] | Low–moderate *(припущення)* | Від low до line-rate під час migration [22] |
+| Latency | Sensitive: крок чекає найповільнішу передачу [4] | Sensitive, tail latency [3][8] | Throughput-oriented [3] | Sensitive, fan-out підсилює хвіст [8][9] | Sensitive для інтерактивних [22] |
+| Loss | Sensitive: lossless fabric [4] | Sensitive: таймаути на коротких flows [3] | Tolerant у bulk, колапсує під incast [6] | Sensitive *(припущення)* | Sensitive *(припущення)* |
+| Наш інструмент | OSU поверх MPI | wrk2 | iperf3 (наближення) | Теорія; wrk2 для ingress-частини | iperf3 + wrk2 (без гіпервізора) |
 
 ## AI/HPC backend
 
@@ -176,8 +189,9 @@ workers і агрегують відповіді (partition/aggregate) [3].
 **Залежить від:** частоти запитів; ступеня fan-out (кількості workers чи кешів на запит) [3][8]; розміру відповіді;
 cache hit rate [2]; накопичення черги від фонового трафіку на спільних лінках [3].
 
-**У цьому проєкті:** wrk2 із фіксованою частотою запитів проти HTTP-сервера, вимірюємо p50/p95/p99. Це покриває
-North-South частину request/response; fan-out до кешів за вебрівнем не відтворений.
+**У цьому проєкті:** wrk2 із фіксованою частотою запитів проти HTTP-сервера, вимірюємо p50/p95/p99. Клієнт і
+сервер — хости тієї самої fabric, тож це North-South *патерн* request/response на East-West шляху: border-роутера чи
+зовнішніх клієнтів у testbed немає. Fan-out до кешів за вебрівнем не відтворений.
 
 ### Вимоги до мережі
 
@@ -261,7 +275,8 @@ recovery та rebalancing *(припущення)*.
 **Залежить від:** глибини та ширини call graph (середня глибина 4.27, понад 4 % графів глибші за 10) [10]; кількості
 сервісів та їх розміщення *(припущення)*; RPC-фреймворку та розміру повідомлень *(припущення)*; частоти запитів.
 
-**У цьому проєкті:** вивчено лише теоретично. wrk2 наближає ingress HTTP-частину.
+**У цьому проєкті:** вивчено лише теоретично. wrk2 наближає request/response ingress-частини (всередині fabric, без
+border).
 
 ### Вимоги до мережі
 
@@ -276,6 +291,49 @@ recovery та rebalancing *(припущення)*.
 | Isolation | Повільна чи перевантажена залежність не має поширюватись далі. Scale-free: роздування p99 ланцюжка RPC під cross traffic, вимірюється в експериментах mixed workload | важлива | У бенчмарку Social Network неправильне керування однією залежністю підняло tail latency у 10.4×, і на відновлення пішло багато часу. Це ефект залежності в ПЗ; те саме підсилення стосується затримки, спричиненої мережею *(наш висновок)* | [9] §1. Факт (ПЗ); для мережі — висновок |
 | Link failure | Резервні шляхи мають справді нести трафік, коли лінк відмовляє. У дата-центрах Microsoft за рік redundancy зменшила медіанний вплив відмов до 40 %: у медіані redundancy group несла 93 % трафіку, який був до відмови, один відмовлений лінк — 65 % (*у масштабі джерела*, 1:1 redundant tree, не leaf-spine) | важлива *(припущення)* | Відмови гублять багато малих пакетів (keep-alives, ACK); загублений пакет RPC коштує таймауту, який додається до хвоста запиту | [18] §1, §5.1. Факт (дата-центри загалом, не специфічно для мікросервісів); пріоритет — наша оцінка |
 
+## Virtualized applications
+
+Застосунки у віртуальних машинах (і контейнерах поверх них) на спільних фізичних хостах. Між застосунком і мережею
+стоять гіпервізор, virtual switch і зазвичай overlay (наприклад, VXLAN [23]): VM бачить свою віртуальну мережу, а
+фізична мережа (underlay) — лише пакети між хостами.
+
+**Мета:** кожна VM отримує передбачувану network performance незалежно від сусідів по хосту і мережі.
+
+### Profile
+
+| Вимір | Значення | Джерело |
+|---|---|---|
+| Direction | East-West між VM одного tenant; North-South — запити користувачів до VM | *припущення* |
+| Pattern | Визначається застосунком усередині VM: будь-який із патернів інших чотирьох класів | *припущення* |
+| Flow count | Багато внутрішніх flows; underlay розрізняє їх лише за зовнішніми headers тунелю | [23] §5 |
+| Distribution | Багато VM ділять один фізичний NIC і один virtual switch хоста | [21] |
+| Time | Bursty | *припущення* |
+| Transfer size | Mixed; окремо — live migration: сотні МБ пам’яті VM однією bulk-передачею (776 МБ за 62 с у прикладі з web-сервером) | [22] §6.2 |
+| Synchronization | Асинхронно між tenants | *припущення* |
+| Bandwidth | Від низької до line rate під час migration | [22] |
+| Latency | Latency-sensitive для інтерактивних сервісів; live migration прагне downtime, непомітного для клієнтів | [22] |
+| Loss | Loss-sensitive (усередині VM — звичайний TCP) | *припущення* |
+
+**Залежить від:** програмної чи апаратної обробки пакетів (vSwitch проти SR-IOV/SmartNIC) [20]; кількості VM на хості
+та розподілу CPU між ними [19]; overlay-encapsulation [23]; чи йде зараз міграція [22].
+
+**У цьому проєкті:** вивчено за літературою. Testbed не має гіпервізора й overlay: хости — контейнери. Перевірити
+можна лише те, що не залежить від гіпервізора (bulk поряд із latency-sensitive трафіком, ECMP-hashing за зовнішніми
+headers, link failure в underlay).
+
+### Вимоги до мережі
+
+| Requirement | Target | Пріоритет | Механізм → наслідок | Джерело / статус |
+|---|---|---|---|---|
+| Bandwidth | VM отримує заявлену швидкість і в одному з’єднанні. Scale-free: throughput одного TCP-з’єднання / швидкість NIC. У масштабі джерела: близько 5 Gbit/s через software vSwitch проти 31 Gbit/s з offload на SmartNIC | важлива | Кожен пакет проходить віртуалізацію в ПЗ і платить CPU хоста, тож один flow впирається в ядро раніше, ніж у лінк | [20]. Факт (виміряно вендором у своїй хмарі); пріоритет — наша оцінка |
+| Base latency | VM-to-VM one-way latency близька до фізичної. У масштабі джерела: середнє 50 µs без offload, 17 µs з offload | важлива | Software vSwitch додає затримку на обох кінцях | [20]. Факт |
+| Tail latency and jitter | p99.9 не на порядок більше за медіану. У масштабі джерела: p99/p99.9 100/300 µs без offload проти 25/80 µs з offload. У EC2 2010 року варіації затримки сягали 100× propagation delay при ненавантаженій мережі | **критична** | VM чекає свою чергу на CPU та в driver domain; затримка з’являється на хості, а не в комутаторі, і її не видно з лічильників мережі | [20]; [19] (причина — здогад авторів). Факт (виміряно) |
+| Loss and reordering | Жодних втрат у virtual switch і на NIC хоста; MTU underlay вміщує encapsulation | важлива | VTEP не має права фрагментувати VXLAN-пакети, тож без запасу MTU великі кадри губляться. Переповнена черга NIC губить пакети всіх VM хоста | [23] §4.3; [21] §6.1. Факт (специфікація та production-досвід) |
+| Burst / incast tolerance | Burst однієї VM не переповнює спільні черги хоста; числовий target TODO | важлива *(припущення)* | Ті самі many-to-one патерни застосунків, але буфери й CPU хоста спільні для кількох VM | [21] §6.1 (спільна черга); решта — припущення |
+| Path balance (ECMP) | Трафік між двома хостами розкладається по кількох шляхах. Scale-free: Max/Mean завантаження uplinks | важлива | Underlay бачить лише зовнішні headers. Якщо UDP source port тунелю не залежить від внутрішнього flow, увесь трафік пари хостів — один flow на одному шляху. RFC 7348 рекомендує рахувати port як hash внутрішніх полів | [23] §5. Факт (специфікація). Той самий ефект (hash без портів → Max/Mean 2.00) показано на testbed, без VXLAN |
+| Isolation | Одна VM не погіршує throughput, latency чи втрати іншої понад задану частку (TODO) | **критична** | Спільні CPU, virtual switch і NIC: у production VM з високим packet rate переповнювала чергу NIC і губила пакети сусідів («noisy neighbor»). Малі інстанси EC2 діставали 40–50 % процесора, а throughput коливався між 1 Gbit/s і нулем на масштабі десятків мс | [21] §6.1; [19]. Факт |
+| Link failure та migration | Відмова лінка underlay не рве з’єднання всередині VM; downtime при live migration — десятки–сотні мс. У масштабі джерела: від 60 мс; web-сервер — 165 мс, throughput під час migration спадав із 870 до 694 Mbit/s | важлива *(припущення)* | Migration — це bulk East-West трафік, що конкурує з трафіком tenants. Відмова underlay відновлюється так само, як і для фізичних хостів | [22] §1, §6.2 (migration, факт); link failure — припущення |
+
 ## Що показав testbed
 
 Демо ([experiments](results/experiments.md), [validation](results/validation.md)) перевірило частину scale-free форм
@@ -288,8 +346,10 @@ recovery та rebalancing *(припущення)*.
 | Bandwidth | **Підтверджено**, де обмежений лінк віддає свою capacity; на одній з двох машин насичений лінк 1 Gbit/s прочитано як «network» |
 | Base latency (AI/HPC) | Вимірюється через OSU; як verdict проявляється лише проти чистого baseline |
 | Burst / incast (storage, AI/HPC) | **Колапс не відтворено** до 5 відправників, навіть із вкороченою чергою |
-| Isolation | **Непереконливо:** спільна черга росла, але жоден workload не втратив throughput чи MPI latency, чого лінк 1 Gbit/s не пояснює; shaper тримає швидкість лише приблизно |
-| Tail latency collective, ECMP, link failure | **Не виміряно:** OSU друкує середнє; немає per-link лічильників і профілю відмови |
+| Isolation | **Підтверджено під oversubscription** (uplinks 200 Mbit/s): bulk у спільній черзі лишає собі ≈ 98 % bandwidth, MPI latency росте ×5.4, HTTP падає з 2000 до 336 req/s. На access-лінку 1 Gbit/s результат був непереконливим: shaper тримає швидкість лише приблизно |
+| Path balance (ECMP) | **Підтверджено:** hash лише по IP кладе всі flows пари хостів на один uplink (Max/Mean 2.00); з 5-tuple баланс випадковий і вирівнюється лише з ростом кількості flows |
+| Link failure | **Виміряно:** при втраті carrier reroute за 0.03 с без пауз; при тихій відмові 6.8–8.4 с (BGP hold 9 с), а flows стоять до 13.8 с, чого сумарний throughput не показує |
+| Tail latency collective | **Не виміряно:** OSU друкує середнє |
 
 Числа, повторні прогони та обмеження: [результати одним поглядом](results/experiments.md#1-результати-одним-поглядом).
 
@@ -342,3 +402,13 @@ recovery та rebalancing *(припущення)*.
     [PDF](https://foci.uw.edu/papers/sosp23-rpc.pdf)
 18. P. Gill, N. Jain, N. Nagappan. *Understanding Network Failures in Data Centers: Measurement, Analysis, and
     Implications.* SIGCOMM 2011. [PDF](https://www.microsoft.com/en-us/research/wp-content/uploads/2017/01/sigcomm11netwiser.pdf)
+19. G. Wang, T. S. E. Ng. *The Impact of Virtualization on Network Performance of Amazon EC2 Data Center.*
+    IEEE INFOCOM 2010. [PDF](https://www.cs.rice.edu/~eugeneng/papers/INFOCOM10-ec2.pdf)
+20. D. Firestone et al. *Azure Accelerated Networking: SmartNICs in the Public Cloud.* NSDI 2018.
+    [сторінка](https://www.usenix.org/conference/nsdi18/presentation/firestone)
+21. M. Dalton et al. *Andromeda: Performance, Isolation, and Velocity at Scale in Cloud Network Virtualization.*
+    NSDI 2018. [сторінка](https://www.usenix.org/conference/nsdi18/presentation/dalton)
+22. C. Clark et al. *Live Migration of Virtual Machines.* NSDI 2005.
+    [PDF](https://www.usenix.org/legacy/event/nsdi05/tech/full_papers/clark/clark.pdf)
+23. M. Mahalingam et al. *Virtual eXtensible Local Area Network (VXLAN).* RFC 7348, 2014.
+    [текст](https://www.rfc-editor.org/rfc/rfc7348.txt)

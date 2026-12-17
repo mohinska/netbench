@@ -42,7 +42,8 @@
 
 ## Результати
 
-Головний результат — вимоги чотирьох класів workload (AI/HPC, frontend, distributed storage, cloud-native):
+Головний результат — вимоги п’яти класів workload (AI/HPC, frontend, distributed storage, cloud-native,
+virtualized applications):
 [матриця клас × вимога з джерелами](docs/traffic-profiles.md). Що змогло перевірити демо:
 
 | Твердження | Підсумок |
@@ -51,8 +52,10 @@
 | Loss, bandwidth limit, delay і зайнятий CPU дають очікуваний verdict | підтверджено в 5 повторах |
 | Насичений лінк 1 Gbit/s розпізнається | **не на кожній машині**: на одній із двох прочитано як «network» |
 | Incast валить goodput на малому буфері | не відтворено з до 5 відправниками |
-| Isolation між workloads | непереконливо |
-| ECMP, link failure, хвіст collective | не виміряно |
+| Isolation між workloads | access-лінк: непереконливо; під oversubscription: MPI ×5.4 і HTTP 2000 → 336 req/s поряд з bulk, bulk майже не втрачає |
+| ECMP ділить лише між flows | hash по IP — усе одним uplink; 5-tuple вирівнює лише з кількома flows |
+| Тиха відмова лінка відновлюється повільно | reroute 6.8–8.4 с, flows стоять до 13.8 с; при втраті carrier — 0.03 с |
+| Хвіст collective | не виміряно |
 
 Деталі: [результати одним поглядом](docs/results/experiments.md#1-результати-одним-поглядом) · [валідація](docs/results/validation.md) · [рекомендації](docs/recommendations.md).
 
@@ -84,7 +87,7 @@ bin/netbench run scenarios/demo-loss.yaml         # тепер verdict: network
 ## Обмеження
 
 Віртуальна мережа 1 Gbit/s на одному CPU: на справжнє залізо переносяться лише scale-free результати. Немає GPU та RDMA,
-немає метрик комутаторів, cloud-native лише в теорії.
+немає метрик комутаторів (крім байтів по uplinks), cloud-native та virtualized — лише в теорії.
 
 ## Deliverables
 
